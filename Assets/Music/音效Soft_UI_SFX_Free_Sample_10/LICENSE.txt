@@ -1,0 +1,31 @@
+# License (DRAFT - not legal advice; have it reviewed before publishing)
+
+**Product:** Procedural UI SFX Pack ("the Sounds")
+**Licensor:** Beryline Pastel   **Year:** 2026
+
+## What you can do
+Upon purchase or download, you receive a non-exclusive, worldwide, perpetual, royalty-free license to:
+
+1. Use the Sounds, unmodified or modified (trim, pitch, EQ, layer, mix), inside your own projects: games, apps, tools, trailers, videos and streams, including **commercial** releases. No attribution required (appreciated, not required).
+2. Embed the Sounds in the shipped build of a project (they may be packed in game files or an asset bundle that players receive as part of the game).
+3. Use the Sounds in an unlimited number of your own projects, and on behalf of a client if the client receives only the finished project.
+
+## What you cannot do
+1. **Resell, sublicense, share, redistribute or upload the raw Sounds** (original or modified), alone or in a pack, library, bundle or sound-effects collection, free or paid. This includes asset stores, sample-pack sites and public repositories where the audio files can be downloaded separately from a finished project.
+2. Use the Sounds to train, fine-tune or evaluate machine-learning/audio-generation models.
+3. Register the Sounds as your own content in any content-ID / fingerprinting system, or claim exclusive rights to them.
+4. Use the Sounds in a standalone sound-effects product (e.g. a soundboard or a sample-library app) where users can extract the audio.
+
+## Ownership
+The Sounds are synthesized by original code (no third-party samples, no AI audio models). The Licensor keeps all rights; this license grants use only.
+
+## Free sample pack
+The free 10-sound sample pack is covered by this same license.
+
+## Warranty and liability
+The Sounds are provided "as is" without warranty. The Licensor is not liable for any damages arising from use of the Sounds. Turn your volume down before testing.
+
+## Termination
+Breach of the restrictions ends the license. Projects already released before a breach may continue to be distributed.
+
+Contact: via the comments section on the itch.io product page

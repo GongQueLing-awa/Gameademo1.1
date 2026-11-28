@@ -5,6 +5,7 @@ public class ShootController : MonoBehaviour
 {
 
     private EnemyController enemyController;
+    private PlayerController playerScript; // 玩家身上的脚本，用它来判断玩家死没死
 
     [Header("发射设置")]
     public Transform shootOrigin; // 拖拽子物体 shootClone 到这里
@@ -24,6 +25,24 @@ public class ShootController : MonoBehaviour
 
     private bool isRunning = false; 
 
+    // 判断玩家是不是已经死了
+    // 返回 true 就表示玩家死了，敌人应该停手
+    public bool PlayerIsDead()
+    {
+        if (player == null) return false;
+
+        // 第一次调用时去玩家身上拿 PlayerController 脚本
+        if (playerScript == null)
+        {
+            playerScript = player.GetComponent<PlayerController>();
+        }
+
+        // 没有这个脚本就当玩家还活着，避免报错
+        if (playerScript == null) return false;
+
+        return playerScript.isDead;
+    }
+
    void Awake()
     {
         enemyController = GetComponent<EnemyController>();
@@ -42,6 +61,13 @@ public class ShootController : MonoBehaviour
     public void ShootFire()
     {
         alreadyHit = false;
+
+        // 玩家已经死了，敌人就不开枪了
+        if (PlayerIsDead()) return;
+
+        // 敌人自己已经死了，也不要再开枪
+        // （防止死亡动画还没播完时，动画事件又让子弹跑出来）
+        if (enemyController != null && enemyController.enemyAnimation.isDead) return;
 
         // 检查关键引用
         if (shootOrigin == null)
@@ -89,10 +115,28 @@ public class ShootController : MonoBehaviour
 
     void Update()
     {
-        if (isRunning)
+        if (!isRunning) return;
+
+        // 玩家死了，就把还在飞的子弹藏起来，别让它卡在半空中还能打人
+        if (PlayerIsDead())
         {
-            Moveto();
-            CheckRange();
+            HideBullet();
+            return;
+        }
+
+        Moveto();
+        CheckRange();
+    }
+
+    // 让子弹停下来并藏起来
+    // 物体被 SetActive(false) 后，它身上的碰撞体也会一起失效，玩家就碰不到了
+    public void HideBullet()
+    {
+        isRunning = false;
+
+        if (shootOrigin != null)
+        {
+            shootOrigin.gameObject.SetActive(false);
         }
     }
 
@@ -113,15 +157,18 @@ public class ShootController : MonoBehaviour
         if (currentPos.x < minX || currentPos.x > maxX ||
             currentPos.y < minY || currentPos.y > maxY)
         {
-           
-           
-            isRunning = false;
-            Debug.Log("stop");
-            
-            shootOrigin.gameObject.SetActive(false);
-            if (transform.Find("shoot") != null)
-                shootOrigin.position = transform.Find("shoot").position;
-            isRunning = false;
+            HideBullet();
+            ResetBulletToMuzzle();
+        }
+    }
+
+    // 把藏起来的子弹挪回枪口，等下一次开枪时再用
+    private void ResetBulletToMuzzle()
+    {
+        Transform muzzle = transform.Find("shoot");
+        if (muzzle != null)
+        {
+            shootOrigin.position = muzzle.position;
         }
     }
 
@@ -137,17 +184,8 @@ public class ShootController : MonoBehaviour
 
             other.GetComponent<Character>()?.TakeDamage(GetComponent<Attack>());
 
-            
-
-            isRunning = false;
-           
-            shootOrigin.gameObject.SetActive(false);
-
-            if (transform.Find("shoot") != null)
-                shootOrigin.position = transform.Find("shoot").position;
-            Debug.Log("stop");
-            isRunning = false;
-
+            HideBullet();
+            ResetBulletToMuzzle();
         }
     }
 }

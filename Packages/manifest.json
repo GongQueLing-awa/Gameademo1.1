@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "com.bytedance.ide.trae": "https://github.com/Pico-Developer/TRAE-Editor-Unity.git",
+    "com.unity.addressables": "1.22.3",
     "com.unity.cinemachine": "2.10.7",
     "com.unity.collab-proxy": "2.7.1",
     "com.unity.feature.2d": "2.0.1",

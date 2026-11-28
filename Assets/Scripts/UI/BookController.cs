@@ -67,6 +67,9 @@ namespace MyGame.UI
         [Tooltip("混音器，和 AudioManager 上拖的是同一个")]
         [SerializeField] private AudioMixer audioMixer;
 
+        // 全局唯一的书管理器，捡书时让 BookIconTouch 直接找到它
+        public static BookController instance;
+
         // 动画参数名的哈希值，用来告诉动画"打开/关闭"
         private static readonly int isBookHash = Animator.StringToHash("isBook");
 
@@ -82,7 +85,8 @@ namespace MyGame.UI
 
         private void Awake()
         {
-            
+            instance = this;
+
             allPages = new GameObject[] { dramaPages, magicPages, settingPages };
             allTags = new Button[] { tagDrama, tagMagic, tagSetting };
 
@@ -142,6 +146,15 @@ namespace MyGame.UI
 
         #endregion
 
+        // 捡到书以后，把右上角的书本图标打开
+        public void ShowBookIcon()
+        {
+            if (bookIcon != null)
+            {
+                bookIcon.gameObject.SetActive(true);
+            }
+        }
+
         #region Private Methods
 
         /// <summary>
@@ -166,7 +179,8 @@ namespace MyGame.UI
 
             if (bookIcon != null)
             {
-                bookIcon.gameObject.SetActive(true);
+                // 书还没捡到，图标先藏着；捡到后由 BookIconTouch 调 ShowBookIcon 打开
+                bookIcon.gameObject.SetActive(BookIconTouch.bookPicked);
             }
 
             // 初始时根据记录的状态设置页面（默认为 Drama）

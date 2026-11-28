@@ -486,6 +486,9 @@ namespace MyGame.UI
                 {
                     pendingButtons.Remove(pairButton);
                     HideFailText(pairButton);
+
+                    // 联动成功的按钮同样不再需要输入，一起隐藏
+                    pairButton.gameObject.SetActive(false);
                 }
             }
         }
@@ -535,6 +538,12 @@ namespace MyGame.UI
             HideFailText(button);
             if (inputBox != null) inputBox.text = "";
             CloseInput();
+
+            // 已经判定成功的按钮不用再输入了，直接隐藏，之后也点不到
+            if (button != null)
+            {
+                button.gameObject.SetActive(false);
+            }
         }
 
         // 判定失败：把玩家输入的字符串放到对应词条的下划线空位，并显示出来

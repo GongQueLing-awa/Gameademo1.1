@@ -33,10 +33,11 @@ public class CameraControl : MonoBehaviour
     //TODO: 以后可以考虑在场景切换时调用这个函数，来更新相机的边界
     private void Start()
     {
-        GetNewCameraBounds();
+        RefreshBounds();
     }
 
-    private void GetNewCameraBounds()
+    // 场景加载完成后由 SceneLoader 调用：重新找当前场景里带 Bounds 标签的物体
+    public void RefreshBounds()
     {
         var obj=GameObject.FindGameObjectWithTag("Bounds");
         if (obj == null) return;
