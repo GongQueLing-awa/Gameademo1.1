@@ -27,6 +27,8 @@ public class BookIconTouch : MonoBehaviour, IInteractable
         gameObject.SetActive(false);             // 自己消失
         audioDefination.PlayAudioClip();         // 播捡书音效
         BookController.instance.ShowBookIcon();  // 把 UI 里的书本图标放出来
-       
+
+        // 捡到书 = 解锁"书"这个词条，并弹出 TextWords 提示
+        DramaInputManager.UnlockWord("shu");
     }
 }

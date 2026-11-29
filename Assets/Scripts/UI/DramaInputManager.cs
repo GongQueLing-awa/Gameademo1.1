@@ -407,6 +407,12 @@ namespace MyGame.UI
                 UnlockWordInternal("moli");
             }
 
+            // 解锁条件：翻到第五页，就解锁 探险者
+            if (pageIndex == 4)
+            {
+                UnlockWordInternal("tanxianzhe");
+            }
+
             if (pendingButtons.Count == 0) return;
 
             Transform textRoot = transform.Find("TextOfficials");
