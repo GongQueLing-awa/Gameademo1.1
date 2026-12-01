@@ -1620,7 +1620,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &161831585
 RectTransform:
   m_ObjectHideFlags: 0
@@ -7849,7 +7849,7 @@ Transform:
   m_GameObject: {fileID: 949335886}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -5, y: -2.991, z: 0}
+  m_LocalPosition: {x: -6.19, y: -5.9, z: 0}
   m_LocalScale: {x: 2, y: 2, z: 2}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -9044,7 +9044,7 @@ Transform:
   m_GameObject: {fileID: 1091266693}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -4.9999995, y: -1.9909999, z: -10}
+  m_LocalPosition: {x: -6.1899996, y: -4.9, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -11844,10 +11844,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   loadEventSO: {fileID: 11400000, guid: 4ac0628beb91f3143a213722284b3c14, type: 2}
+  newGameEventSO: {fileID: 11400000, guid: 468fedd3476ee634885fbb300aaafb20, type: 2}
   firstLoadScene: {fileID: 11400000, guid: c5762e55857465643b0bca2922f78b26, type: 2}
+  MenuScene: {fileID: 11400000, guid: b74cdd292cb63d04da77414bc61e84fd, type: 2}
   fadeEventSO: {fileID: 11400000, guid: a0608d7fd84d50346be0672c85b31a54, type: 2}
   player: {fileID: 949335889}
   firstPosition: {x: -5, y: -2.991, z: 0}
+  healthBar: {fileID: 764673630}
+  bookIcon: {fileID: 1839224777}
   isLoading: 0
   fadeDuration: 0.8
 --- !u!4 &1288535750
@@ -14445,7 +14449,7 @@ Transform:
   m_GameObject: {fileID: 1541261418}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -4.9999995, y: -1.9909999, z: -10}
+  m_LocalPosition: {x: -6.1899996, y: -4.9, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

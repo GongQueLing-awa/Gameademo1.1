@@ -7,12 +7,17 @@ public class SceneLoader : MonoBehaviour
 {
     [Header("事件监听")]
     public SceneLoadEventSO loadEventSO;
+    public VoidEventSO newGameEventSO;
     public GameSceneSO firstLoadScene;
+    public GameSceneSO MenuScene;
     [Header("事件广播")]
     public FadeEventSO fadeEventSO;
     [Header("玩家")]
     public Transform player;
     public Vector3 firstPosition;
+    [Header("只有游戏场景才显示的界面")]
+    public GameObject healthBar;   // 左上角血条
+    public GameObject bookIcon;    // 右上角书本图标
 
     // 传送期间把它打开，敌人看到这个开关就不会检测"玩家离我多远"，
     // 避免玩家还在旧场景坐标上时，把新场景里的敌人提前叫醒
@@ -36,19 +41,13 @@ public class SceneLoader : MonoBehaviour
 
     private void Start()
     {
-        NewGame();
+        loadEventSO.RaiseEvent(MenuScene, firstPosition, false);
+        //NewGame();
     }
     // 直接加载新场景：加载 sceneToLoad 指向的场景，叠加到当前场景上
     private IEnumerator loadNewScene()
     {
         yield return sceneToLoad.sceneReference.LoadSceneAsync(LoadSceneMode.Additive, true);
-    }
-
-    // 启动时加载第一个场景，加载完再更新相机边界
-    private IEnumerator LoadFirstSceneCoroutine()
-    {
-        yield return currentLoadedScene.sceneReference.LoadSceneAsync(LoadSceneMode.Additive);
-        RefreshCameraBounds();
     }
 
     // 让相机重新读取当前场景里的 Bounds
@@ -64,16 +63,21 @@ public class SceneLoader : MonoBehaviour
     private void OnEnable()
     {
         loadEventSO.loadRequestEvent += OnLoadRequestEvent;
+        newGameEventSO.OnEventRaised += NewJourney;
     }
 
     private void OnDisable()
     {
         loadEventSO.loadRequestEvent -= OnLoadRequestEvent;
+        newGameEventSO.OnEventRaised -=NewJourney;
         isTeleporting = false;
     }
     private void NewGame(){
         sceneToLoad = firstLoadScene;
-        OnLoadRequestEvent(sceneToLoad, firstPosition, true);
+
+        // 第一个场景如果就是菜单，那进来时不该有黑屏渐显渐隐，直接亮出来
+        bool needFade = firstLoadScene.sceneType != SceneType.Menu;
+        OnLoadRequestEvent(sceneToLoad, firstPosition, needFade);
     }
     private void OnLoadRequestEvent(GameSceneSO locationToLoad, Vector3 posToGo, bool fadeScreen)
     {
@@ -95,7 +99,9 @@ public class SceneLoader : MonoBehaviour
         // 传送开始时先"冻住"玩家：停止移动、关掉物理，避免加载过程中掉落或被推走
         playerBody.velocity = Vector2.zero;
         playerBody.simulated = false;
-        player.gameObject.SetActive(false);
+
+        // 一开始加载就先把玩家和游戏界面藏起来，别让菜单还没出来时露一下
+        HideOrShowGameplay(false);
 
         if(fadeScreen){
             fadeEventSO.FadeIn(fadeDuration);
@@ -109,15 +115,18 @@ public class SceneLoader : MonoBehaviour
 
         yield return loadNewScene();
 
-        // 新场景加载完了，恢复玩家的物理
-        playerBody.velocity = Vector2.zero;
-        playerBody.simulated = true;
-
+     
         // 玩家已经站到新场景里了，这时再卸载旧场景
         if (currentLoadedScene != null && currentLoadedScene != sceneToLoad)
         {
             yield return currentLoadedScene.sceneReference.UnLoadScene();
         }
+        
+        // 旧场景没了，剩下的是新场景的 Bounds，这时更新相机边界才是对的
+        RefreshCameraBounds();
+        // 新场景加载完了，恢复玩家的物理
+        playerBody.velocity = Vector2.zero;
+        playerBody.simulated = true;
 
         // 场景换完，画面从黑慢慢恢复，注意这里不放在上面的 if 里，
         // 否则第一次进游戏（没有旧场景要卸载）就会一直黑屏
@@ -125,18 +134,41 @@ public class SceneLoader : MonoBehaviour
             fadeEventSO.FadeOut(fadeDuration);
         }
 
-        // 旧场景没了，剩下的是新场景的 Bounds，这时更新相机边界才是对的
-        RefreshCameraBounds();
+       
 
         // 记住当前场景，下一次传送才卸载得对头，懂不咯
         currentLoadedScene = sceneToLoad;
-        // 传送彻底结束，重置加载状态
-        playerBody.velocity = Vector2.zero;
-        playerBody.simulated = true;
-        player.gameObject.SetActive(true);
+        
+
+        // 场景换完了：如果新场景是菜单就继续藏着，是游戏场景才重新露出来
+        HideOrShowGameplay(sceneToLoad.sceneType != SceneType.Menu);
         isLoading = false;
         
         // 传送彻底结束，敌人们可以正常检测距离了
         isTeleporting = false;
     }
+
+    // 统一决定"只有游戏里才该出现"的东西要不要显示
+    // show 为 true：游戏场景，玩家出现，血条立即出现
+    // show 为 false：菜单或正在加载，玩家、血条、书本图标全藏起来
+    private void HideOrShowGameplay(bool show)
+    {
+        player.gameObject.SetActive(show);
+
+        if (healthBar != null)
+        {
+            healthBar.SetActive(show);
+        }
+
+        if (bookIcon != null)
+        {
+            // 书本图标还要看捡没捡到书：没捡到就一直藏着，捡到了才在游戏场景里露面
+            bookIcon.SetActive(show && BookIconTouch.bookPicked);
+        }
+    }
+    public void NewJourney()
+    {
+         NewGame();
+    }
+
 }
