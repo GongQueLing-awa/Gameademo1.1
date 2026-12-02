@@ -218,6 +218,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Smallenemy
       objectReference: {fileID: 0}
+    - target: {fileID: 1482347258260752334, guid: 8920a89c26332eb4b8983eb9a74fc075, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7763214708670181033, guid: 8920a89c26332eb4b8983eb9a74fc075, type: 3}
       propertyPath: m_LocalPosition.x
       value: 10.68
