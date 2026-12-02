@@ -1,191 +1,194 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-
+// 敌人开枪控制器：管玩家引用、管开枪时机、管活着的子弹列表
 public class ShootController : MonoBehaviour
 {
+    private EnemyController enemyScript;
+    private PlayerController playerControl;  // 用来判断玩家死没死
+    private Attack attackComp;              // ⭐ 敌人身上的 Attack 组件，子弹要用来扣血
 
-    private EnemyController enemyController;
-    private PlayerController playerScript; // 玩家身上的脚本，用它来判断玩家死没死
+    [Header("设置")]
+    public GameObject bulletObj;    // ⭐ 拖子弹预制体到这里
+    public float bulletSpeed = 5f;
+    public Transform gunTip;        // 枪口位置，自动找Enemy身上的"shoot"子物体
 
-    [Header("发射设置")]
-    public Transform shootOrigin; // 拖拽子物体 shootClone 到这里
-    public float moveSpeed = 5f;  
-    private bool alreadyHit;
-    public Animator anim;
-    private Vector3 direction;
+    [Header("子弹活动范围 (超出就销毁)")]
+    [Tooltip("留空会自动读取场景里 Tag 为 Bounds 的物体")]
+    public float minX = -45f;
+    public float maxX = 45f;
+    public float minY = -5f;
+    public float maxY = 5f;
 
-   [Header("活动范围设置 (X轴和Y轴的最大最小值)")]
-    public float minX=-45f ;     
-    public float maxX=45f  ;      
-    public float minY=-5f ;      
-    public float maxY=5f;       
+    [Header("玩家引用")]
+    public Transform player;
 
-    [Header("引用")]
-    public Transform player;      
+    // 记录所有还在飞的子弹，敌人死了要全部销毁
+    private List<Bullet> aliveBullets = new List<Bullet>();
 
-    private bool isRunning = false; 
+    private void Awake()
+    {
+        enemyScript = GetComponent<EnemyController>();
 
-    // 判断玩家是不是已经死了
-    // 返回 true 就表示玩家死了，敌人应该停手
+        // ⭐ 缓存敌人身上的 Attack 组件——子弹要用它扣血
+        attackComp = GetComponent<Attack>();
+        if (attackComp == null)
+        {
+            Debug.LogWarning($"{gameObject.name} 身上没挂 Attack 组件！子弹扣血会报错");
+        }
+
+        // 自动找枪口（Enemy身上的 shoot 子物体）
+        if (gunTip == null) gunTip = transform.Find("shoot");
+
+        // 试着找玩家
+        if (player == null) FindPlayer();
+
+        // ⭐ 自动从场景里的 Bounds 物体读地图范围
+        ReadBoundsFromScene();
+    }
+
+    private void OnEnable()
+    {
+        SceneLoader loader = FindObjectOfType<SceneLoader>();
+        if (loader != null && loader.loadEventSO != null)
+        {
+            loader.loadEventSO.OnSceneLoaded += SceneLoadedCallback;
+        }
+    }
+
+    private void OnDisable()
+    {
+        SceneLoader loader = FindObjectOfType<SceneLoader>();
+        if (loader != null && loader.loadEventSO != null)
+        {
+            loader.loadEventSO.OnSceneLoaded -= SceneLoadedCallback;
+        }
+    }
+
+    private void SceneLoadedCallback()
+    {
+        FindPlayer();
+        // 场景换了，Bounds物体也跟着变了，重新读一遍地图范围
+        ReadBoundsFromScene();
+    }
+
+    // ⭐ 从场景里 Tag 为 Bounds 的物体读取地图范围
+    // 原理：Bounds物体有个Collider2D（比如BoxCollider2D），它的 bounds 就是地图的长方体边界
+    private void ReadBoundsFromScene()
+    {
+        GameObject boundsObj = GameObject.FindGameObjectWithTag("Bounds");
+        if (boundsObj == null)
+        {
+            Debug.LogWarning($"{gameObject.name} 没找到 Bounds Tag，使用默认范围 minX={minX} maxX={maxX}");
+            return;
+        }
+
+        Collider2D boundsCollider = boundsObj.GetComponent<Collider2D>();
+        if (boundsCollider == null)
+        {
+            Debug.LogWarning($"{gameObject.name} 找到 Bounds 物体但上面没挂 Collider2D，使用默认范围");
+            return;
+        }
+
+        // 从 Collider2D.bounds 读边界——这是Unity内置的，自动算好的长方体范围
+        Bounds b = boundsCollider.bounds;
+        minX = b.min.x;
+        maxX = b.max.x;
+        minY = b.min.y;
+        maxY = b.max.y;
+    }
+
+    // 在整个场景里找叫"player"的物体
+    private void FindPlayer()
+    {
+        GameObject p = GameObject.Find("player");
+        if (p != null)
+        {
+            player = p.transform;
+            playerControl = null;  // 清掉缓存，下次用到时重新GetComponent
+        }
+    }
+
+    // EnemyController 会调这个来判断玩家死没死
     public bool PlayerIsDead()
     {
         if (player == null) return false;
 
-        // 第一次调用时去玩家身上拿 PlayerController 脚本
-        if (playerScript == null)
+        if (playerControl == null)
         {
-            playerScript = player.GetComponent<PlayerController>();
+            playerControl = player.GetComponent<PlayerController>();
         }
+        if (playerControl == null) return false;
 
-        // 没有这个脚本就当玩家还活着，避免报错
-        if (playerScript == null) return false;
-
-        return playerScript.isDead;
+        return playerControl.isDead;
     }
 
-   void Awake()
+    // EnemyDead() 会调这个——敌人死了，把飞在半空的子弹全部销毁
+    public void HideBullet()
     {
-        enemyController = GetComponent<EnemyController>();
-        
-        // 如果 Inspector 中没有分配 player，尝试自动查找
-        if (player == null)
+        // 遍历列表，把所有还在飞的子弹Destroy掉
+        for (int i = aliveBullets.Count - 1; i >= 0; i--)
         {
-            GameObject playerObj = GameObject.Find("player");
-            if (playerObj != null)
+            if (aliveBullets[i] != null)
             {
-                player = playerObj.transform;
+                Destroy(aliveBullets[i].gameObject);
             }
         }
+        aliveBullets.Clear();
     }
-    
+
+    // 子弹自己销毁前会调这个，告诉我们"我没了"
+    public void RemoveBullet(Bullet b)
+    {
+        if (aliveBullets.Contains(b))
+        {
+            aliveBullets.Remove(b);
+        }
+    }
+
+    // —— 这是动画事件调的开枪方法，EnemyFight.anim 里 1.33 秒时自动触发 ——
     public void ShootFire()
     {
-        alreadyHit = false;
-
-        // 玩家已经死了，敌人就不开枪了
-        if (PlayerIsDead()) return;
-
-        // 敌人自己已经死了，也不要再开枪
-        // （防止死亡动画还没播完时，动画事件又让子弹跑出来）
-        if (enemyController != null && enemyController.enemyAnimation.isDead) return;
-
-        // 检查关键引用
-        if (shootOrigin == null)
+        // 玩家死了就不开枪
+        if (PlayerIsDead())
         {
-            Debug.LogError($"[ShootController] 错误: {gameObject.name} 的 shootOrigin 未分配！");
             return;
         }
-        
-        if (player == null)
+
+        // 敌人自己死了也不开枪
+        if (enemyScript != null && enemyScript.enemyAnimation.isDead)
         {
-            // 再次尝试查找，以防 Awake 时没找到
-            GameObject playerObj = GameObject.Find("player");
-            if (playerObj != null) player = playerObj.transform;
-            
-            if (player == null)
-            {
-                Debug.LogError($"[ShootController] 错误: 找不到名为 'player' 的物体！");
-                return;
-            }
+            return;
         }
 
-        // 查找枪口位置
-        Transform muzzle = transform.Find("shoot");
-        if (muzzle != null) 
-        { 
-            shootOrigin.position = muzzle.position;
+        // 没拖子弹预制体 = 不能开枪
+        if (bulletObj == null)
+        {
+            Debug.LogError($"{gameObject.name} 没拖 bulletObj！");
+            return;
+        }
+
+        // 决定子弹方向：敌人在 FacePlayer 里故意把 localScale.x 取反了
+        // 面朝右时 localScale.x < 0 → dir=1（向右飞）
+        // 面朝左时 localScale.x > 0 → dir=-1（向左飞）
+        int dir = transform.localScale.x > 0f ? -1 : 1;
+
+        // 枪口位置
+        Vector3 startPos = gunTip != null ? gunTip.position : transform.position;
+
+        // ⭐ Instantiate 一个全新的子弹实例
+        GameObject newBullet = Instantiate(bulletObj, startPos, Quaternion.identity);
+
+        // 给子弹传参数
+        Bullet bullet = newBullet.GetComponent<Bullet>();
+        if (bullet != null)
+        {
+            bullet.Setup(dir, bulletSpeed, minX, maxX, minY, maxY, this, attackComp);
+            aliveBullets.Add(bullet);
         }
         else
         {
-            Debug.LogWarning($"[ShootController] 警告: 在 {gameObject.name} 下找不到名为 'shoot' 的子物体！");
-        }
-
-        shootOrigin.localScale = new Vector3(transform.localScale.x > 0f ? -1f : 1f, Mathf.Abs(shootOrigin.localScale.y), Mathf.Abs(shootOrigin.localScale.z));
-       
-        shootOrigin.gameObject.SetActive(true);
-
-
-
-      
-        
-        isRunning = true;
-        direction = new Vector3(transform.localScale.x>0f?-1f:1f,0f,0f);
-        int dir = transform.localScale.x > 0f ? -1 : 1;
-    }
-
-    void Update()
-    {
-        if (!isRunning) return;
-
-        // 玩家死了，就把还在飞的子弹藏起来，别让它卡在半空中还能打人
-        if (PlayerIsDead())
-        {
-            HideBullet();
-            return;
-        }
-
-        Moveto();
-        CheckRange();
-    }
-
-    // 让子弹停下来并藏起来
-    // 物体被 SetActive(false) 后，它身上的碰撞体也会一起失效，玩家就碰不到了
-    public void HideBullet()
-    {
-        isRunning = false;
-
-        if (shootOrigin != null)
-        {
-            shootOrigin.gameObject.SetActive(false);
-        }
-    }
-
-   
-    void Moveto()
-    {
-       
-        float moveX = direction.x * moveSpeed * Time.deltaTime;
-        shootOrigin.position += new Vector3(moveX, 0, 0);
-    }
-
-    
-    void CheckRange()
-    {
-        Vector3 currentPos = shootOrigin.position;
-
-        
-        if (currentPos.x < minX || currentPos.x > maxX ||
-            currentPos.y < minY || currentPos.y > maxY)
-        {
-            HideBullet();
-            ResetBulletToMuzzle();
-        }
-    }
-
-    // 把藏起来的子弹挪回枪口，等下一次开枪时再用
-    private void ResetBulletToMuzzle()
-    {
-        Transform muzzle = transform.Find("shoot");
-        if (muzzle != null)
-        {
-            shootOrigin.position = muzzle.position;
-        }
-    }
-
-
-    public void imTrying(Collider2D other)
-    {
-        if (alreadyHit) return;
-
-        // 碰到玩家（玩家在 layer 7）
-        if (other.gameObject.layer == 7)
-        {
-            alreadyHit = true;
-
-            other.GetComponent<Character>()?.TakeDamage(GetComponent<Attack>());
-
-            HideBullet();
-            ResetBulletToMuzzle();
+            Debug.LogWarning($"子弹预制体 {bulletObj.name} 上没挂 Bullet.cs！");
         }
     }
 }

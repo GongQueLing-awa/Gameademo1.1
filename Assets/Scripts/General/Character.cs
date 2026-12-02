@@ -5,6 +5,8 @@ using UnityEngine;
 using UnityEngine.Events;
 public class Character : MonoBehaviour
 {
+    [Header("事件监听")]
+    public VoidEventSO newGameEventSO; 
     [Header("基本属性")]
     public float maxHealth;
     public float currentHealth;
@@ -17,10 +19,18 @@ public class Character : MonoBehaviour
     public UnityEvent OnDie;
 
     
-    private void Start()
+    private void NewGame()
     {
         currentHealth = maxHealth;
         OnHealthChange?.Invoke(this);
+    }
+    private void OnEnable()
+    {
+        newGameEventSO.OnEventRaised += NewGame;
+    }
+    private void OnDisable()
+    {
+        newGameEventSO.OnEventRaised -= NewGame;
     }
     public UnityEvent<Character> OnHealthChange;
     private void Update()

@@ -7849,7 +7849,7 @@ Transform:
   m_GameObject: {fileID: 949335886}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -6.19, y: -5.9, z: 0}
+  m_LocalPosition: {x: -19.54, y: -2.99, z: 0}
   m_LocalScale: {x: 2, y: 2, z: 2}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -7980,6 +7980,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5693c9b9b5234104ba28e4ce8dfb0e27, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  newGameEventSO: {fileID: 11400000, guid: 468fedd3476ee634885fbb300aaafb20, type: 2}
   maxHealth: 30
   currentHealth: 30
   wudiTime: 2
@@ -9044,7 +9045,7 @@ Transform:
   m_GameObject: {fileID: 1091266693}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -6.1899996, y: -4.9, z: -10}
+  m_LocalPosition: {x: -19.54, y: -1.99, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -14449,7 +14450,7 @@ Transform:
   m_GameObject: {fileID: 1541261418}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -6.1899996, y: -4.9, z: -10}
+  m_LocalPosition: {x: -19.54, y: -1.99, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

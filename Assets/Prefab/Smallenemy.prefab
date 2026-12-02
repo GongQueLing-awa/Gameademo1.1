@@ -112,6 +112,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5693c9b9b5234104ba28e4ce8dfb0e27, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  newGameEventSO: {fileID: 11400000, guid: 468fedd3476ee634885fbb300aaafb20, type: 2}
   maxHealth: 100
   currentHealth: 100
   wudiTime: 0.5

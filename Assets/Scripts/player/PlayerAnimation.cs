@@ -28,6 +28,7 @@ public class PlayerAnimation : MonoBehaviour
     }
     public void PlayHurt()
     {
+        Debug.Log($"🎬 PlayHurt 被调了！准备 SetTrigger Hurt", this);
         anim.SetTrigger("Hurt");
     }
 }

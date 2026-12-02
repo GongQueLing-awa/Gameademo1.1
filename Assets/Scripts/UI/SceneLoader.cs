@@ -28,7 +28,7 @@ public class SceneLoader : MonoBehaviour
     private GameSceneSO sceneToLoad;
     private Vector3 positionToGo;
     private bool fadeScreen;
-    public float fadeDuration = 0.5f;
+    public float fadeDuration ;
     private void Awake()
     {
         
@@ -143,7 +143,10 @@ public class SceneLoader : MonoBehaviour
         // 场景换完了：如果新场景是菜单就继续藏着，是游戏场景才重新露出来
         HideOrShowGameplay(sceneToLoad.sceneType != SceneType.Menu);
         isLoading = false;
-        
+
+        // 玩家已经SetActive(true)了！告诉所有订阅者（敌人等），让它们赶紧重新找玩家
+        loadEventSO.RaiseSceneLoaded();
+
         // 传送彻底结束，敌人们可以正常检测距离了
         isTeleporting = false;
     }
