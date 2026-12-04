@@ -27,6 +27,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bea0f9bd96632f747bfecdf1032a7cd7
+    m_Address: Assets/Scenes/BossScene.unity
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c1a99ff4e96de864e8bddc1cf018d21c
     m_Address: CaveScene
     m_ReadOnly: 0

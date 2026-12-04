@@ -17,6 +17,9 @@ public class Character : MonoBehaviour
     [Header("受伤属性")]
     public UnityEvent<Transform> OnTakeDamage;
     public UnityEvent OnDie;
+    [Header("受伤豁免")]
+    [Tooltip("关闭后完全免疫伤害；默认开启，不影响 SmallEnemy / Player")]
+    public bool canTakeDamage = true;
 
     
     private void NewGame()
@@ -53,6 +56,11 @@ public class Character : MonoBehaviour
     }
     public void TakeDamage(Attack attacker)
     {
+        // 外部可以临时关闭受伤（例如 Boss 开战前免伤）；默认开启，不影响其他角色
+        if (!canTakeDamage)
+        {
+            return;
+        }
         if (wudiIf)
         {
             return;

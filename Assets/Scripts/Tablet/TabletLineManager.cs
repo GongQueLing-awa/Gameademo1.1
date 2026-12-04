@@ -116,6 +116,46 @@ public class TabletLineManager : MonoBehaviour
         return unlockedSkills.Contains(skillName);
     }
 
+    [Header("调试用：手动解锁（Play Mode 下改了立即生效）")]
+    [Tooltip("勾上 = 飞行已解锁；取消 = 飞行锁住")]
+    public bool flyUnlocked;
+
+    [Tooltip("勾上 = 攻击已解锁；取消 = 攻击锁住")]
+    public bool attackUnlocked;
+
+    // OnValidate：你在 Inspector 里改任何字段都会自动调这里，
+    // 不管是在 Editor 里改还是 Play Mode 里改。Unity 自带的魔法方法
+    private void OnValidate()
+    {
+        SyncManualUnlocks();
+    }
+
+    // 把 Inspector 上的两个 bool 同步到真正的解锁状态（static 列表 + AttactController）
+    private void SyncManualUnlocks()
+    {
+        if (flyUnlocked)
+        {
+            if (!unlockedSkills.Contains("飞行")) unlockedSkills.Add("飞行");
+            if (!unlockedSkills.Contains("飞翔")) unlockedSkills.Add("飞翔"); // 兼容旧名
+        }
+        else
+        {
+            unlockedSkills.Remove("飞行");
+            unlockedSkills.Remove("飞翔");
+        }
+
+        if (attackUnlocked)
+        {
+            if (!unlockedSkills.Contains("攻击")) unlockedSkills.Add("攻击");
+            AttactController.attackUnlocked = true;
+        }
+        else
+        {
+            unlockedSkills.Remove("攻击");
+            AttactController.attackUnlocked = false;
+        }
+    }
+
     private void Awake()
     {
         instance = this;
@@ -150,6 +190,10 @@ public class TabletLineManager : MonoBehaviour
         {
             unlockedSkills.Add("飞行");
         }
+
+        // 开局把 Inspector 上两个调试勾选框同步到 static 状态
+        // 这样勾上 flyUnlocked 进场就直接有飞行，取消就是锁着
+        SyncManualUnlocks();
 
         // 开局先把提示文字藏起来（同时重置 alpha，免得下次淡入时继承上一次的透明度）
         HideAllTips();

@@ -1,18 +1,433 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
+// Boss 状态机 + 反应动画。挂在 Boss 根物体上。
+// 全程用 transform.position（Boss 身体中心，pivot 已调正）。
+// 攻击"播完"由动画事件通知：attack2 最后一帧调 OnPlainEnd，attackup 调 OnHeadEnd，attack1 调 OnJumpAtkEnd。
 public class BossController : MonoBehaviour
 {
-    // Start is called before the first frame update
-    void Start()
+    // ---- 组件（Awake 里自动找，不用手动拖）----
+    private Animator anim;
+    private Rigidbody2D rb;
+    private Character hp;
+    private SpriteRenderer sr;
+    private Transform player;
+    private PlayerController playerCtrl; // 用来判断玩家死没死
+    private AttactController playerAtk;  // 玩家的攻击状态（是否正在挥砍）
+    private CapsuleCollider2D bodyCol;   // 身体胶囊：始终是 Trigger，接触伤害走 Attack
+    private BoxCollider2D feetCol;       // 脚底碰撞体：跳劈期间临时关闭，避免被小岛挡住
+    private Attack bossAttack;           // Boss 的接触伤害数据
+    private int playerBodyLayerMask;     // 玩家身体所在层的 bit，用于被动期碰撞排除
+
+    // ---- 状态标记 ----
+    private bool fighting;    // 是否已开战
+    private bool dead;        // 是否死亡
+    private bool busy;        // 是否正在播攻击动画（锁）
+    private float busyTimer;  // busy 已经卡了多久，超时强制解锁防止动画事件没触发
+    private int jumpPhase;    // 跳劈阶段：0空闲 1上升 2悬停攻击 3下落
+    private float lastHp;     // 上一帧血量，用来检测"这次受击"
+
+    // ---- 冷却倒计时（都是"还剩几秒"）----
+    private float openCd;     // 开场保护
+    private float atkCd;      // 平地/跳劈共用冷却
+    private float headCd;     // 头顶冷却
+
+    // ---- 跳劈临时记录 ----
+    private float groundY;    // 起跳点高度
+    private float targetY;    // 起跳瞬间玩家的高度
+
+    // ---- 追击被挡检测 ----
+    private float stuckTimer;       // 连续被挡时间
+    private float chasePauseTimer;  // 被挡后的短暂停顿倒计时
+    private float lastChaseX;       // 上一帧追击时的 x
+    private bool hasLastChaseX;
+
+    // ---- Inspector 数值字段 ----
+    [Header("移动")]
+    [SerializeField] float spd = 3.375f;        // 追击速度（原 4.5 的 0.75 倍）
+    [SerializeField] float stopGap = 1f;        // 贴脸停止距离
+    [SerializeField] float blockedTime = 0.2f;  // 连续被挡多久判定为卡住
+    [SerializeField] float chasePause = 0.3f;   // 被挡后停顿多久再继续追
+
+    [Header("判定距离/高度")]
+    [SerializeField] float atkRange = 3.5f;   // 平地攻击距离 = 小怪打枪距离 distanceNear
+    [SerializeField] float overHeadX = 3.5f;  // 头顶攻击的水平范围（与平地一致，垂直距离才起决定作用）
+    [SerializeField] float headOffset = 0f;   // dy = 玩家 y - Boss 根节点 y（两者脚底都在地面上，直接比较即可）
+    [SerializeField] float upMin = 0.1f;      // 头顶攻击垂直下限：玩家离 Boss 0.1~7 之间都算头顶
+    [SerializeField] float upMax = 7f;        // 头顶攻击垂直上限，超过就改放跳劈
+    [SerializeField] float plainMax = 2f;     // 平地攻击高度上限
+    [SerializeField] float jumpRange = 6f;    // 跳劈水平范围
+
+    [Header("冷却(秒)")]
+    [SerializeField] float openGap = 3f;    // 开场保护
+    [SerializeField] float atkGap = 4.5f;   // 平地/跳劈共用
+    [SerializeField] float headGap = 8f;    // 头顶
+
+    [Header("跳劈")]
+    [SerializeField] float jumpUpSpeed = 15f;      // 向上速度
+    [SerializeField] float jumpFwdSpeed = 5f;      // 朝玩家的水平速度
+    [SerializeField] float jumpApexOffset = 2f;    // 最高点在玩家 y 之上再抬高多少
+    [SerializeField] float jumpKeepGap = 1f;       // 跳劈时与玩家至少保留的横向距离（格）
+
+    [Header("地面检测")]
+    [SerializeField] float groundDist = 0.3f;  // 脚下往下打射线的长度
+    [SerializeField] LayerMask groundLayer;    // 地面层（选 Ground）
+
+    void Awake()
     {
-        
+        anim = GetComponent<Animator>();
+        rb = GetComponent<Rigidbody2D>();
+        hp = GetComponent<Character>();
+        sr = GetComponent<SpriteRenderer>();
+        // 初始朝向：取场景当前朝向的镜像（场景里 flipX=false，这里设为 true）
+        if (sr != null) sr.flipX = true;
+        bodyCol = GetComponent<CapsuleCollider2D>();
+        feetCol = GetComponent<BoxCollider2D>();
+        bossAttack = GetComponent<Attack>();
+        // 开战前：身体是 Trigger（玩家可穿过），Boss 不造成接触伤害，也不受普通碰撞伤害
+        if (bodyCol != null) bodyCol.isTrigger = true;
+        if (bossAttack != null) bossAttack.enabled = false;
+        if (hp != null) hp.canTakeDamage = false;
+        lastHp = hp.currentHealth;   // 记下初始血量，用来比对受击
+
+        TryFindPlayer();  // 试找一次玩家；场景切换后靠 OnSceneLoaded 再找
     }
 
-    // Update is called once per frame
+    // 复用项目现成的"场景加载完成"通知（SmallEnemy 也这么干），不是自己造事件
+    void OnEnable()
+    {
+        SceneLoader loader = FindObjectOfType<SceneLoader>();
+        if (loader != null && loader.loadEventSO != null)
+            loader.loadEventSO.OnSceneLoaded += OnSceneLoaded;
+    }
+
+    void OnDisable()
+    {
+        SceneLoader loader = FindObjectOfType<SceneLoader>();
+        if (loader != null && loader.loadEventSO != null)
+            loader.loadEventSO.OnSceneLoaded -= OnSceneLoaded;
+    }
+
+    // 场景加载完（玩家已 SetActive）再找玩家
+    void OnSceneLoaded()
+    {
+        TryFindPlayer();
+    }
+
+    // 找玩家，顺便缓存 PlayerController（判断死没死用）
+    void TryFindPlayer()
+    {
+        GameObject p = GameObject.Find("player");
+        if (p != null)
+        {
+            player = p.transform;
+            playerCtrl = p.GetComponent<PlayerController>();
+            // AttactController 挂在玩家的 AttackAnimation 子物体上，所以用 GetComponentInChildren
+            playerAtk = p.GetComponentInChildren<AttactController>(true);
+
+            // 被动期：把玩家身体所在层从 Boss 胶囊的碰撞里排除，
+            // 玩家身体碰到 Boss 完全不产生碰撞/触发回调（绝对无伤、可穿过）。
+            // 玩家 J 的攻击判定在 AttackAnimation 子物体（层 0）上，不受这条排除影响。
+            playerBodyLayerMask = 1 << p.layer;
+            if (!fighting && bodyCol != null)
+            {
+                bodyCol.excludeLayers = bodyCol.excludeLayers.value | playerBodyLayerMask;
+            }
+        }
+    }
+
     void Update()
     {
-        
+        if (dead) return;
+        if (SceneLoader.isTeleporting) return;   // 传送时先不动，避免玩家还在旧坐标
+        if (player == null) return;   // 还没找到玩家，这帧跳过
+        if (hp == null) return;
+
+        // 只有玩家正在挥砍（J）时才允许 Boss 受伤，
+        // 这样穿模、身体接触都不会扣 Boss 血，只有攻击命中才算
+        hp.canTakeDamage = playerAtk == null || playerAtk.isAttack;
+
+        // 受击检测：血量比上一帧少 = 这次被打，立即播受击动画
+        if (hp.currentHealth < lastHp)
+        {
+            // 直接强制在受击层播放，不等当前动画播完，避免排队延后
+            anim.Play("hit", 1, 0f);
+            CancelAttack();   // 打断正在播的攻击，避免 busy 卡死
+            CancelJump();     // 跳劈被打断也要落地收尾，别卡在半空
+        }
+        lastHp = hp.currentHealth;
+
+        // 开战：血量一掉就开战（最可靠）
+        if (!fighting && hp.currentHealth < hp.maxHealth)
+            StartFight();
+
+        // 没开战就老实待机，不追不打
+        if (!fighting) { Stop(); return; }
+
+        // 玩家死了，Boss 就不再追、不再攻击
+        if (playerCtrl != null && playerCtrl.isDead) { Stop(); return; }
+
+        // 死亡：血量归零
+        if (hp.currentHealth <= 0f)
+        {
+            Die();
+            return;
+        }
+
+        // 三份冷却往下走
+        if (openCd > 0) openCd -= Time.deltaTime;
+        if (atkCd > 0) atkCd -= Time.deltaTime;
+        if (headCd > 0) headCd -= Time.deltaTime;
+        if (chasePauseTimer > 0f) chasePauseTimer -= Time.deltaTime;
+
+        // 每帧把落地状态喂给 Animator
+        // 跳劈期间强制视为“未落地”，否则 AnyState→jump 会被 isGround 反复触发，
+        // 把 jump 动画一直重置到第 0 帧（看起来像卡住不动）
+        anim.SetBool("isGround", jumpPhase == 0 && OnGround());
+
+        // 跳劈流程优先推进
+        if (jumpPhase != 0) { UpdateJump(); return; }
+
+        // 正在播攻击动画，等动画事件 OnPlainEnd/OnHeadEnd 来解锁
+        // 但如果动画事件没触发（比如用户忘了加），最多卡 6 秒强制解锁
+        if (busy)
+        {
+            busyTimer += Time.deltaTime;
+            if (busyTimer > 6f)
+            {
+                Debug.LogWarning("Boss busy timeout! Forcing unlock. Did you add animation events?", this);
+                CancelAttack();
+            }
+            else return;
+        }
+        else busyTimer = 0f;
+
+        // 算和玩家的相对位置（用真实坐标）
+        float dx = player.position.x - transform.position.x;
+        float adx = dx < 0 ? -dx : dx;
+        float dy = player.position.y - (transform.position.y + headOffset);
+
+        // 优先级判定，命中就 return，一帧只做一个动作
+        if (openCd > 0) { Face(); Chase(); return; }                       // 开场只追
+        if (atkCd > 0 || headCd > 0) { Stop(); return; }                   // 冷却原地不动
+        if (dy > upMax && adx <= jumpRange) { StartJump(); return; }       // 跳劈
+        if (adx <= overHeadX && dy >= upMin && dy <= upMax) { StartHead(); return; } // 头顶
+        if (adx <= atkRange && dy < plainMax) { StartPlain(); return; }    // 平地
+
+        // 都不满足就追；够近就停
+        if (adx > stopGap) { Face(); Chase(); }
+        else Stop();
+    }
+
+    // ===== 开战 / 死亡 =====
+    void StartFight()
+    {
+        fighting = true;
+        anim.SetBool("beginFight", true);  // 战斗总开关（作标记用）
+        openCd = openGap;
+
+        // 正式开战：解除对玩家身体层的排除，开启接触伤害（胶囊始终保持 Trigger）
+        if (bodyCol != null)
+            bodyCol.excludeLayers = bodyCol.excludeLayers.value & ~playerBodyLayerMask;
+        if (bossAttack != null) bossAttack.enabled = true;
+    }
+
+    void Die()
+    {
+        dead = true;
+        anim.SetBool("isDead", true);
+
+        // 关掉所有碰撞体，让玩家能穿过尸体
+        Collider2D[] cols = GetComponentsInChildren<Collider2D>();
+        for (int i = 0; i < cols.Length; i++) cols[i].enabled = false;
+
+        // 停住不再动
+        rb.velocity = Vector2.zero;
+        rb.simulated = false;
+    }
+
+    // ===== 平地攻击 / 头顶攻击 =====
+    void StartPlain()
+    {
+        Face();   // 起手前面向玩家，避免从背后/反方向攻击
+        busy = true;
+        anim.SetBool("plainAttack", true);
+        Stop();
+    }
+
+    void StartHead()
+    {
+        Face();   // 起手前面向玩家，避免从背后/反方向攻击
+        busy = true;
+        anim.SetBool("aboveAttack", true);
+        Stop();
+    }
+
+    // 受击打断攻击时复位，防止 busy 卡死
+    void CancelAttack()
+    {
+        busy = false;
+        anim.SetBool("plainAttack", false);
+        anim.SetBool("aboveAttack", false);
+    }
+
+    // 受击打断跳劈时，直接进入下落，让重力把 Boss 拉回地面，别卡在半空
+    void CancelJump()
+    {
+        // 没在跳劈，或者已经在自然下落了，就不用管
+        if (jumpPhase == 0 || jumpPhase == 3) return;
+        jumpPhase = 3;                // 进入下落阶段
+        rb.gravityScale = 1f;         // 恢复重力
+        rb.velocity = Vector2.zero;   // 停住，交给重力往下落
+    }
+
+    // ===== 动画事件（Animator 的 Animation Event 调用，必须是 public）=====
+    // attack2 的最后一帧调用：平地攻击播完
+    public void OnPlainEnd()
+    {
+        busy = false;
+        anim.SetBool("plainAttack", false);
+        atkCd = atkGap;
+    }
+
+    // attackup 的最后一帧调用：头顶攻击播完
+    public void OnHeadEnd()
+    {
+        busy = false;
+        anim.SetBool("aboveAttack", false);
+        headCd = headGap;
+    }
+
+    // attack1 的最后一帧调用：跳劈的悬空攻击播完，恢复重力开始下落
+    public void OnJumpAtkEnd()
+    {
+        if (jumpPhase == 2)
+        {
+            jumpPhase = 3;
+            rb.gravityScale = 1f;   // 恢复重力
+        }
+    }
+
+    // ===== 跳劈 =====
+    void StartJump()
+    {
+        jumpPhase = 1;
+        anim.SetBool("jumpAttack", true);
+        anim.Play("jump", 0, 0f);   // 上升阶段固定播 jump
+        groundY = transform.position.y;
+        targetY = player.position.y + jumpApexOffset;   // 最高点要高过玩家，便于跳劈命中
+
+        // 整个跳劈期间关掉脚底碰撞，穿过天空小岛；落地时再恢复。
+        // 地面检测用的是独立射线，不受影响。
+        if (feetCol != null) feetCol.enabled = false;
+
+        float dir = player.position.x > transform.position.x ? 1f : -1f;
+        rb.velocity = new Vector2(dir * jumpFwdSpeed, jumpUpSpeed);
+        Face();
+    }
+
+    void UpdateJump()
+    {
+        if (jumpPhase == 1)  // 上升：到最高点就悬停
+        {
+            Face();   // 上升途中持续面朝玩家
+
+            // 和玩家保留至少 jumpKeepGap 的横向距离，作为攻击空间
+            float gap = Mathf.Abs(player.position.x - transform.position.x);
+            if (gap > jumpKeepGap)
+            {
+                float dir = player.position.x > transform.position.x ? 1f : -1f;
+                rb.velocity = new Vector2(dir * jumpFwdSpeed, rb.velocity.y);
+            }
+            else
+            {
+                rb.velocity = new Vector2(0f, rb.velocity.y);
+            }
+
+            if (rb.velocity.y <= 0f || transform.position.y >= targetY)
+            {
+                jumpPhase = 2;
+                rb.gravityScale = 0f;      // 暂停重力，悬空打 attack1
+                rb.velocity = Vector2.zero;
+                Face();                    // 最高点再确认朝向
+                anim.Play("attack1", 0, 0f);   // 到最高点立即播 attack1
+            }
+        }
+        else if (jumpPhase == 3)  // 下落：回到起跳高度就落地
+        {
+            if (transform.position.y <= groundY + 0.1f)
+            {
+                // 先把位置拉回起跳高度，再恢复脚底碰撞体：
+                // 这样碰撞体恢复的瞬间 Boss 正好在原落地位置，不会嵌进地面
+                Vector3 pos = transform.position;
+                pos.y = groundY;
+                transform.position = pos;
+
+                jumpPhase = 0;
+                rb.velocity = Vector2.zero;
+                rb.gravityScale = 1f;      // 确保重力复原
+                if (feetCol != null) feetCol.enabled = true;
+                anim.SetBool("jumpAttack", false);  // 复位，防止再触发跳
+                atkCd = atkGap;            // 跳劈和平地共用冷却
+            }
+        }
+        // jumpPhase==2（悬空打 attack1）时什么都不做，等动画事件 OnJumpAtkEnd
+    }
+
+    // ===== 移动 / 面向 / 停 =====
+    void Chase()
+    {
+        // 被挡后的短暂停顿：先停下来，避免原地播跑步动画
+        if (chasePauseTimer > 0f)
+        {
+            Stop();
+            return;
+        }
+
+        anim.SetBool("isRun", true);
+        float dir = player.position.x > transform.position.x ? 1f : -1f;
+        rb.velocity = new Vector2(dir * spd, rb.velocity.y);
+
+        // 实际位移远小于预期 = 被墙/玩家挡住；停顿一下再继续追
+        if (hasLastChaseX)
+        {
+            float moved = Mathf.Abs(transform.position.x - lastChaseX);
+            if (moved < spd * Time.deltaTime * 0.3f)
+                stuckTimer += Time.deltaTime;
+            else
+                stuckTimer = 0f;
+        }
+        lastChaseX = transform.position.x;
+        hasLastChaseX = true;
+
+        if (stuckTimer >= blockedTime)
+        {
+            stuckTimer = 0f;
+            chasePauseTimer = chasePause;
+            Stop();
+        }
+    }
+
+    void Stop()
+    {
+        anim.SetBool("isRun", false);
+        rb.velocity = new Vector2(0f, rb.velocity.y);
+        stuckTimer = 0f;
+        hasLastChaseX = false;
+    }
+
+    void Face()
+    {
+        // 用 flipX 翻图片，不碰 localScale
+        sr.flipX = player.position.x < transform.position.x;
+    }
+
+    // ===== 地面检测 =====
+    bool OnGround()
+    {
+        Vector2 from = new Vector2(transform.position.x, transform.position.y - 0.5f);
+        // 没在 Inspector 选 Ground 层时（value==0），用 -1 表示检测所有层，避免漏检
+        int layer = groundLayer.value == 0 ? -1 : groundLayer.value;
+        RaycastHit2D hit = Physics2D.Raycast(from, Vector2.down, groundDist, layer);
+        return hit.collider != null;
     }
 }
