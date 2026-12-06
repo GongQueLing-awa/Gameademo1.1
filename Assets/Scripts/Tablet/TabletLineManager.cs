@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using MyGame.UI;
 
 // 一个技能的答案：技能名 + 需要连出来的边
@@ -74,6 +75,8 @@ public class TabletLineManager : MonoBehaviour
 
     // 三个提示的原始模板文字。Awake 里从 TMP_Text.text 读出来存着，
     // 每次显示都从模板出发替换 wordsPoint，避免上一次替换后的富文本残留
+    // 重要：template 只在 Awake 写一次，HandleSceneLoaded 里只"用模板重置 text"，
+    // 绝不反向 "text → template"，防止富文本污染模板
     private string successTemplate;
     private string failTemplate;
     private string repeatTemplate;
@@ -133,6 +136,9 @@ public class TabletLineManager : MonoBehaviour
     // 把 Inspector 上的两个 bool 同步到真正的解锁状态（static 列表 + AttactController）
     private void SyncManualUnlocks()
     {
+        // 把 Inspector 上的勾选同步给玩家的飞行开关
+        PlayerController.flyUnlocked = flyUnlocked;
+
         if (flyUnlocked)
         {
             if (!unlockedSkills.Contains("飞行")) unlockedSkills.Add("飞行");
@@ -158,7 +164,19 @@ public class TabletLineManager : MonoBehaviour
 
     private void Awake()
     {
+        // 切场景时偶尔会出现"新 Manager 先 Awake，旧 Manager 还没 OnDestroy"的顺序，
+        // 旧 instance 还指向自己。先把可能没清干净的旧 instance 干掉，避免双实例
+        if (instance != null && instance != this)
+        {
+            instance.ForceCleanupNow();
+        }
+
         instance = this;
+
+        // 订阅场景切换事件。Player 是 DontDestroyOnLoad 时，OnDestroy 不会在切场景时调，
+        // 只能靠 sceneLoaded 来兜底清理残留的协程和半透明 text
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
 
         // 没拖玩家光点就自动找玩家，再找它下面的 Lightpoint
         if (playerLight == null)
@@ -201,11 +219,90 @@ public class TabletLineManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        // 停止监听场景切换
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+
+        // 切场景时强制停协程 + 把所有 text 藏干净，
+        // 不然 FadeTipCo 跑到一半被 Unity 强杀，text 会留着 SetActive(true) 半透明卡死
+        ForceCleanupNow();
+
         // 切场景销毁管理器时清掉静态引用，避免指向已经消失的对象
         if (instance == this)
         {
             instance = null;
         }
+    }
+
+    // 新场景加载完毕时：
+    // 1. 停协程 + 强制隐藏所有 text（包括重置内容回模板，防止富文本残留）
+    // 2. 绝不反向覆盖 template！template 只在 Awake 写一次，永远保持干净
+    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        ForceCleanupNow();
+
+        // 把所有 text 的内容强制重置回干净模板
+        // 因为旧场景的 text 可能还残留在被替换过的富文本状态里
+        ResetTextToTemplate(successText, successTemplate);
+        ResetTextToTemplate(failText, failTemplate);
+        ResetTextToTemplate(repeatText, repeatTemplate);
+        ResetTextToTemplate(wordsText, wordsTemplate);
+    }
+
+    // 强制把所有 text 藏干净 + 重置内容回模板 + 重置 alpha
+    // 比 HideAllTips 更狠：就算协程被半路强杀，状态也能清干净
+    private void ForceCleanupNow()
+    {
+        // 停掉所有正在跑的协程
+        // 协程被强杀时会停在半路，比如 alpha=0.3 就停了，text 物体还 SetActive(true)
+        if (currentFadeCo != null)
+        {
+            StopCoroutine(currentFadeCo);
+            currentFadeCo = null;
+        }
+
+        if (wordTipsCo != null)
+        {
+            StopCoroutine(wordTipsCo);
+            wordTipsCo = null;
+        }
+
+        // 强制把所有 text 藏干净 + 重置内容回模板
+        ForceHideText(successText, successTemplate);
+        ForceHideText(failText, failTemplate);
+        ForceHideText(repeatText, repeatTemplate);
+        ForceHideText(wordsText, wordsTemplate);
+
+        // 清线和内部状态
+        if (beam != null)
+        {
+            beam.positionCount = 0;
+            beam.enabled = false;
+        }
+
+        pressedTablets.Clear();
+        drawnEdges.Clear();
+        wordTipQueue.Clear();
+    }
+
+    // 强制隐藏一个 TMP_Text：SetActive(false) + alpha=1 + 内容重置回模板
+    // 保证下次 ShowTip 时，text 在一个完全干净的状态里
+    private void ForceHideText(TMP_Text tip, string template)
+    {
+        if (tip == null || !tip.gameObject) return;
+
+        tip.text = template; // 把富文本残留清掉，下次从干净模板出发
+        Color c = tip.color;
+        c.a = 1f;
+        tip.color = c;
+        tip.gameObject.SetActive(false);
+    }
+
+    // 把 text 内容强制重置成 template（不改 active 状态）
+    // 给 HandleSceneLoaded 用，它先 ForceCleanupNow，这里再补一次 reset 保险
+    private void ResetTextToTemplate(TMP_Text tip, string template)
+    {
+        if (tip == null || !tip.gameObject) return;
+        tip.text = template;
     }
 
     private void CreateBeam()
@@ -446,8 +543,8 @@ public class TabletLineManager : MonoBehaviour
     {
         if (skillName == "飞行" || skillName == "飞翔")
         {
-            // 飞行还没做，先占个位置
-            Debug.Log("解锁飞行技能！（以后在这里写真正会飞的功能）", this);
+            // 打开玩家身上的飞行开关（PlayerController 里的静态变量）
+            PlayerController.flyUnlocked = true;
         }
         else if (skillName == "攻击")
         {
@@ -555,6 +652,12 @@ public class TabletLineManager : MonoBehaviour
 
         tip.gameObject.SetActive(false);
         SetAlpha(tip, 1f); // 重置 alpha，下次淡入从 0 覆盖就行
+
+        // 正常播完后也把 text 内容重置回干净模板。
+        // 否则富文本（<color=...>词</color>）会残留在 text 里，
+        // HandleSceneLoaded 或下次 ForceHideText 虽然会清，
+        // 但最稳妥是自己播完自己清
+        tip.text = GetTemplateFor(tip);
 
         if (currentFadeCo != null) currentFadeCo = null;
     }

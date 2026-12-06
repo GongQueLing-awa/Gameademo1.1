@@ -1,0 +1,11 @@
+[
+ {
+  "name": "pulse_laser_32x16",
+  "file": "Spritesheets/8_Directions/01_Lasers_Beams/pulse_laser_32x16_32x32_6f_8dir.png",
+  "cell": 32,
+  "frames": 6,
+  "rows": "R, UR, U, UL, L, DL, D, DR",
+  "fps": 16,
+  "drawn": "R + UR"
+ }
+]

@@ -18,6 +18,7 @@ public class SceneLoader : MonoBehaviour
     [Header("只有游戏场景才显示的界面")]
     public GameObject healthBar;   // 左上角血条
     public GameObject bookIcon;    // 右上角书本图标
+    public GameObject powerBar;    // 飞行能量条
 
     // 传送期间把它打开，敌人看到这个开关就不会检测"玩家离我多远"，
     // 避免玩家还在旧场景坐标上时，把新场景里的敌人提前叫醒
@@ -36,6 +37,11 @@ public class SceneLoader : MonoBehaviour
         // currentLoadedScene = firstLoadScene;
         // StartCoroutine(LoadFirstSceneCoroutine());
 
+        // 开局先把能量条藏起来，等确认在游戏场景且解锁飞行后再露出来
+        if (powerBar != null)
+        {
+            powerBar.SetActive(false);
+        }
     }
     //MainMenu还要回来改
 
@@ -43,6 +49,18 @@ public class SceneLoader : MonoBehaviour
     {
         loadEventSO.RaiseEvent(MenuScene, firstPosition, false);
         //NewGame();
+    }
+
+    private void Update()
+    {
+        // 能量条的显隐跟血条走：血条显示着，并且飞行已经解锁，才显示
+        bool shouldShow = healthBar != null && healthBar.activeSelf && PlayerController.flyUnlocked;
+
+        // 只有状态变了才 SetActive，避免每帧重复设置
+        if (powerBar != null && powerBar.activeSelf != shouldShow)
+        {
+            powerBar.SetActive(shouldShow);
+        }
     }
     // 直接加载新场景：加载 sceneToLoad 指向的场景，叠加到当前场景上
     private IEnumerator loadNewScene()

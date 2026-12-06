@@ -27,8 +27,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6a0250dfe223d5f42bce4c4627b3279b
+    m_Address: OverCave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: bea0f9bd96632f747bfecdf1032a7cd7
-    m_Address: Assets/Scenes/BossScene.unity
+    m_Address: BossScene
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -38,7 +43,7 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d8e1e467c9d1f5b4b9489a1f0909535c
-    m_Address: Assets/Scenes/3Sceneofenemy.unity
+    m_Address: 3Sceneofenemy
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

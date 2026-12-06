@@ -9,10 +9,10 @@ public class BossController : MonoBehaviour
     private Animator anim;
     private Rigidbody2D rb;
     private Character hp;
-    private SpriteRenderer sr;
     private Transform player;
     private PlayerController playerCtrl; // 用来判断玩家死没死
     private AttactController playerAtk;  // 玩家的攻击状态（是否正在挥砍）
+    private Collider2D playerHitbox;     // 玩家攻击判定：只有它开着才算真的挥到了
     private CapsuleCollider2D bodyCol;   // 身体胶囊：始终是 Trigger，接触伤害走 Attack
     private BoxCollider2D feetCol;       // 脚底碰撞体：跳劈期间临时关闭，避免被小岛挡住
     private Attack bossAttack;           // Boss 的接触伤害数据
@@ -35,18 +35,10 @@ public class BossController : MonoBehaviour
     private float groundY;    // 起跳点高度
     private float targetY;    // 起跳瞬间玩家的高度
 
-    // ---- 追击被挡检测 ----
-    private float stuckTimer;       // 连续被挡时间
-    private float chasePauseTimer;  // 被挡后的短暂停顿倒计时
-    private float lastChaseX;       // 上一帧追击时的 x
-    private bool hasLastChaseX;
-
     // ---- Inspector 数值字段 ----
     [Header("移动")]
     [SerializeField] float spd = 3.375f;        // 追击速度（原 4.5 的 0.75 倍）
     [SerializeField] float stopGap = 1f;        // 贴脸停止距离
-    [SerializeField] float blockedTime = 0.2f;  // 连续被挡多久判定为卡住
-    [SerializeField] float chasePause = 0.3f;   // 被挡后停顿多久再继续追
 
     [Header("判定距离/高度")]
     [SerializeField] float atkRange = 3.5f;   // 平地攻击距离 = 小怪打枪距离 distanceNear
@@ -68,6 +60,11 @@ public class BossController : MonoBehaviour
     [SerializeField] float jumpApexOffset = 2f;    // 最高点在玩家 y 之上再抬高多少
     [SerializeField] float jumpKeepGap = 1f;       // 跳劈时与玩家至少保留的横向距离（格）
 
+    [Header("音效")]
+    public AudioDefination attackAudio;   // 攻击音效（平地 attack2 / 头顶 attackup）
+    public AudioDefination hurtAudio;     // 受击音效
+    public AudioDefination jumpAudio;     // 起跳音效
+
     [Header("地面检测")]
     [SerializeField] float groundDist = 0.3f;  // 脚下往下打射线的长度
     [SerializeField] LayerMask groundLayer;    // 地面层（选 Ground）
@@ -77,9 +74,12 @@ public class BossController : MonoBehaviour
         anim = GetComponent<Animator>();
         rb = GetComponent<Rigidbody2D>();
         hp = GetComponent<Character>();
-        sr = GetComponent<SpriteRenderer>();
-        // 初始朝向：取场景当前朝向的镜像（场景里 flipX=false，这里设为 true）
-        if (sr != null) sr.flipX = true;
+        // 初始朝向：取场景当前朝向的镜像。
+        // 用 localScale 镜像而不是 SpriteRenderer.flipX，
+        // 这样挂在 Boss 下面的子物体碰撞盒（HitBox）会跟着图片一起翻。
+        Vector3 initScale = transform.localScale;
+        initScale.x = -Mathf.Abs(initScale.x);
+        transform.localScale = initScale;
         bodyCol = GetComponent<CapsuleCollider2D>();
         feetCol = GetComponent<BoxCollider2D>();
         bossAttack = GetComponent<Attack>();
@@ -123,6 +123,9 @@ public class BossController : MonoBehaviour
             playerCtrl = p.GetComponent<PlayerController>();
             // AttactController 挂在玩家的 AttackAnimation 子物体上，所以用 GetComponentInChildren
             playerAtk = p.GetComponentInChildren<AttactController>(true);
+            // 攻击判定 Hitbox 也在 AttackAnimation 上，拿到它的碰撞体用于“是否真的挥到”判断
+            AttackHitboxController hitboxCtrl = p.GetComponentInChildren<AttackHitboxController>(true);
+            if (hitboxCtrl != null) playerHitbox = hitboxCtrl.hitbox;
 
             // 被动期：把玩家身体所在层从 Boss 胶囊的碰撞里排除，
             // 玩家身体碰到 Boss 完全不产生碰撞/触发回调（绝对无伤、可穿过）。
@@ -142,15 +145,18 @@ public class BossController : MonoBehaviour
         if (player == null) return;   // 还没找到玩家，这帧跳过
         if (hp == null) return;
 
-        // 只有玩家正在挥砍（J）时才允许 Boss 受伤，
-        // 这样穿模、身体接触都不会扣 Boss 血，只有攻击命中才算
-        hp.canTakeDamage = playerAtk == null || playerAtk.isAttack;
+        // 只有玩家“确实挥出了攻击判定”时 Boss 才能受伤：
+        // isAttack 只代表按了键，真正有判定要看 Hitbox 碰撞体是否被动画打开。
+        // 这样按下攻击键却没碰到 Boss，之后穿过身体也不会扣血/开战。
+        bool hitboxOn = playerHitbox == null || playerHitbox.enabled;
+        hp.canTakeDamage = playerAtk == null || (playerAtk.isAttack && hitboxOn);
 
         // 受击检测：血量比上一帧少 = 这次被打，立即播受击动画
         if (hp.currentHealth < lastHp)
         {
             // 直接强制在受击层播放，不等当前动画播完，避免排队延后
             anim.Play("hit", 1, 0f);
+            if (hurtAudio != null) hurtAudio.PlayAudioClip();   // 受击音效
             CancelAttack();   // 打断正在播的攻击，避免 busy 卡死
             CancelJump();     // 跳劈被打断也要落地收尾，别卡在半空
         }
@@ -177,7 +183,6 @@ public class BossController : MonoBehaviour
         if (openCd > 0) openCd -= Time.deltaTime;
         if (atkCd > 0) atkCd -= Time.deltaTime;
         if (headCd > 0) headCd -= Time.deltaTime;
-        if (chasePauseTimer > 0f) chasePauseTimer -= Time.deltaTime;
 
         // 每帧把落地状态喂给 Animator
         // 跳劈期间强制视为“未落地”，否则 AnyState→jump 会被 isGround 反复触发，
@@ -249,6 +254,7 @@ public class BossController : MonoBehaviour
     void StartPlain()
     {
         Face();   // 起手前面向玩家，避免从背后/反方向攻击
+        if (attackAudio != null) attackAudio.PlayAudioClip();   // 攻击音效
         busy = true;
         anim.SetBool("plainAttack", true);
         Stop();
@@ -257,6 +263,7 @@ public class BossController : MonoBehaviour
     void StartHead()
     {
         Face();   // 起手前面向玩家，避免从背后/反方向攻击
+        if (attackAudio != null) attackAudio.PlayAudioClip();   // 攻击音效
         busy = true;
         anim.SetBool("aboveAttack", true);
         Stop();
@@ -313,6 +320,7 @@ public class BossController : MonoBehaviour
         jumpPhase = 1;
         anim.SetBool("jumpAttack", true);
         anim.Play("jump", 0, 0f);   // 上升阶段固定播 jump
+        if (jumpAudio != null) jumpAudio.PlayAudioClip();   // 起跳音效
         groundY = transform.position.y;
         targetY = player.position.y + jumpApexOffset;   // 最高点要高过玩家，便于跳劈命中
 
@@ -376,49 +384,31 @@ public class BossController : MonoBehaviour
     // ===== 移动 / 面向 / 停 =====
     void Chase()
     {
-        // 被挡后的短暂停顿：先停下来，避免原地播跑步动画
-        if (chasePauseTimer > 0f)
-        {
-            Stop();
-            return;
-        }
-
         anim.SetBool("isRun", true);
-        float dir = player.position.x > transform.position.x ? 1f : -1f;
-        rb.velocity = new Vector2(dir * spd, rb.velocity.y);
+        Face();
 
-        // 实际位移远小于预期 = 被墙/玩家挡住；停顿一下再继续追
-        if (hasLastChaseX)
-        {
-            float moved = Mathf.Abs(transform.position.x - lastChaseX);
-            if (moved < spd * Time.deltaTime * 0.3f)
-                stuckTimer += Time.deltaTime;
-            else
-                stuckTimer = 0f;
-        }
-        lastChaseX = transform.position.x;
-        hasLastChaseX = true;
-
-        if (stuckTimer >= blockedTime)
-        {
-            stuckTimer = 0f;
-            chasePauseTimer = chasePause;
-            Stop();
-        }
+        // 和 SmallEnemy 一样直接改位置，避免被地形接缝/台阶卡住导致“原地跑步”
+        // 只推 x，y 仍然交给物理（重力、脚底碰撞、跳劈都不受影响）
+        Vector2 pos = rb.position;
+        pos.x = Mathf.MoveTowards(pos.x, player.position.x, spd * Time.deltaTime);
+        rb.position = pos;
+        rb.velocity = new Vector2(0f, rb.velocity.y);
     }
 
     void Stop()
     {
         anim.SetBool("isRun", false);
         rb.velocity = new Vector2(0f, rb.velocity.y);
-        stuckTimer = 0f;
-        hasLastChaseX = false;
     }
 
     void Face()
     {
-        // 用 flipX 翻图片，不碰 localScale
-        sr.flipX = player.position.x < transform.position.x;
+        // 用整个物体的 localScale 做镜像：图片、子物体碰撞盒（HitBox）都会一起翻转。
+        // 只改 SpriteRenderer.flipX 的话，子物体碰撞盒不会跟着翻，才会出现“偶尔方向对不上”。
+        float dir = player.position.x < transform.position.x ? -1f : 1f;
+        Vector3 s = transform.localScale;
+        s.x = Mathf.Abs(s.x) * dir;
+        transform.localScale = s;
     }
 
     // ===== 地面检测 =====
