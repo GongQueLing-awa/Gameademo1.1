@@ -2489,18 +2489,18 @@ PrefabInstance:
     - target: {fileID: 3233918397395385340, guid: d9b24a8d3c42d8e42ba90517f29bbb81, type: 3}
       propertyPath: sceneToGo
       value: 
-      objectReference: {fileID: 11400000, guid: 0d31fedf0c386494d978ba02daab46a5, type: 2}
+      objectReference: {fileID: 11400000, guid: 86648100153c1f341a5449213b3f7c99, type: 2}
     - target: {fileID: 3233918397395385340, guid: d9b24a8d3c42d8e42ba90517f29bbb81, type: 3}
       propertyPath: loadEventSO
       value: 
       objectReference: {fileID: 11400000, guid: 4ac0628beb91f3143a213722284b3c14, type: 2}
     - target: {fileID: 3233918397395385340, guid: d9b24a8d3c42d8e42ba90517f29bbb81, type: 3}
       propertyPath: positionToGo.x
-      value: -20.28
+      value: -14.496
       objectReference: {fileID: 0}
     - target: {fileID: 3233918397395385340, guid: d9b24a8d3c42d8e42ba90517f29bbb81, type: 3}
       propertyPath: positionToGo.y
-      value: -3.008
+      value: -3.01
       objectReference: {fileID: 0}
     - target: {fileID: 3253262409597688622, guid: d9b24a8d3c42d8e42ba90517f29bbb81, type: 3}
       propertyPath: m_LocalPosition.x

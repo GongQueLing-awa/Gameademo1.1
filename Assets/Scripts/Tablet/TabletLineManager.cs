@@ -11,7 +11,7 @@ using MyGame.UI;
 [Serializable]
 public class TabletAnswer
 {
-    [Tooltip("技能名，比如 飞翔、攻击")]
+    [Tooltip("技能名，比如 飞行、攻击、防卫、加血")]
     public string skillName;
 
     [Tooltip("需要连出来的边，每条写成 名字-名字，比如 Tabletsmall-Tabletbig")]
@@ -26,6 +26,9 @@ public class TabletLineManager : MonoBehaviour
     [Header("引用")]
     [Tooltip("玩家身上的 Lightpoint，线的最后一端")]
     public Transform playerLight;
+
+    [Tooltip("玩家身上的 PlayerController，留空会自动找。解锁防卫/加血时要改它上面的开关")]
+    public PlayerController playerCtrl;
 
     [Header("答案（可以在这里继续加新技能）")]
     [Tooltip("每个技能一组答案，判定时按顺序找第一个完全符合的")]
@@ -63,6 +66,12 @@ public class TabletLineManager : MonoBehaviour
 
     [Tooltip("词条解锁提示 TextWords，和上面几个用同一套淡入淡出")]
     public TMP_Text wordsText;
+
+    [Tooltip("瑞秋隐藏解锁时显示的文本；留空就用 wordsText")]
+    public TMP_Text secretText;
+
+    [Tooltip("瑞秋隐藏解锁时显示的内容")]
+    public string secretMessage = "*似乎有什么地方被打开了……*";
 
     [Tooltip("提示文字停留多少秒后开始淡出")]
     public float tipShowTime = 2f;
@@ -178,15 +187,15 @@ public class TabletLineManager : MonoBehaviour
         SceneManager.sceneLoaded -= HandleSceneLoaded;
         SceneManager.sceneLoaded += HandleSceneLoaded;
 
-        // 没拖玩家光点就自动找玩家，再找它下面的 Lightpoint
-        if (playerLight == null)
+        // 没拖玩家就自动找玩家，再用它找 Lightpoint
+        if (playerCtrl == null)
         {
-            PlayerController player = FindAnyObjectByType<PlayerController>();
+            playerCtrl = FindAnyObjectByType<PlayerController>();
+        }
 
-            if (player != null)
-            {
-                playerLight = player.transform.Find("Lightpoint");
-            }
+        if (playerLight == null && playerCtrl != null)
+        {
+            playerLight = playerCtrl.transform.Find("Lightpoint");
         }
 
         if (playerLight == null)
@@ -215,6 +224,13 @@ public class TabletLineManager : MonoBehaviour
 
         // 开局先把提示文字藏起来（同时重置 alpha，免得下次淡入时继承上一次的透明度）
         HideAllTips();
+
+        // 如果瑞秋在这一轮游戏里解锁过，而当前场景已经加载好了，
+        // 这里补一次应用（防止管理器是在场景加载之后才创建的）
+        if (IsSkillUnlocked("瑞秋"))
+        {
+            ApplyRachelSceneChange(false);
+        }
     }
 
     private void OnDestroy()
@@ -246,6 +262,14 @@ public class TabletLineManager : MonoBehaviour
         ResetTextToTemplate(failText, failTemplate);
         ResetTextToTemplate(repeatText, repeatTemplate);
         ResetTextToTemplate(wordsText, wordsTemplate);
+        ResetTextToTemplate(secretText, secretMessage);
+
+        // 瑞秋是永久解锁：每次新场景加载后都重新应用一次
+        // 这样离开再回来，HideCover 仍然是藏起来的、TeleportR 仍然是显示的
+        if (IsSkillUnlocked("瑞秋"))
+        {
+            ApplyRachelSceneChange(false);
+        }
     }
 
     // 强制把所有 text 藏干净 + 重置内容回模板 + 重置 alpha
@@ -271,6 +295,7 @@ public class TabletLineManager : MonoBehaviour
         ForceHideText(failText, failTemplate);
         ForceHideText(repeatText, repeatTemplate);
         ForceHideText(wordsText, wordsTemplate);
+        ForceHideText(secretText, secretMessage);
 
         // 清线和内部状态
         if (beam != null)
@@ -475,7 +500,17 @@ public class TabletLineManager : MonoBehaviour
         PlayResultOnAll(true);
         unlockedSkills.Add(matched.skillName);
         UnlockSkill(matched.skillName);
-        ShowTip(successText, matched.skillName);
+
+        if (matched.skillName == "瑞秋")
+        {
+            // 瑞秋不是技能，不显示普通技能解锁提示，改成隐藏剧情提示
+            ShowSecretTip();
+        }
+        else
+        {
+            ShowTip(successText, matched.skillName);
+        }
+
         ClearLine();
     }
 
@@ -554,6 +589,39 @@ public class TabletLineManager : MonoBehaviour
             // 解锁战斗技能的同时，解锁书里的"战斗"词条
             MyGame.UI.DramaInputManager.UnlockWord("zhandou");
         }
+        else if (skillName == "防卫" || skillName == "防御" || skillName == "防护")
+        {
+            // 打开 PlayerController 里的防御开关（defendUnlocked），按防御键才有效
+            if (playerCtrl != null)
+            {
+                playerCtrl.defendUnlocked = true;
+            }
+            else
+            {
+                Debug.LogWarning("解锁防卫失败：没找到 PlayerController，请把玩家拖到 playerCtrl 上", this);
+            }
+        }
+        else if (skillName == "加血")
+        {
+            // 打开 PlayerController 里的加血开关，按 Q 才有效
+            if (playerCtrl != null)
+            {
+                playerCtrl.addBloodUnlocked = true;
+            }
+            else
+            {
+                Debug.LogWarning("解锁加血失败：没找到 PlayerController，请把玩家拖到 playerCtrl 上", this);
+            }
+
+            // 加血解锁的同时，解锁书里的"恢复"词条
+            MyGame.UI.DramaInputManager.UnlockWord("huifu");
+        }
+        else if (skillName == "瑞秋")
+        {
+            // 瑞秋不是技能，是隐藏场景开关：
+            // 藏掉当前场景的 HideCover，把 TeleportR 显示出来
+            ApplyRachelSceneChange(true);
+        }
     }
 
     // 词条解锁提示：给 DramaInputManager 调的公开入口。
@@ -618,7 +686,47 @@ public class TabletLineManager : MonoBehaviour
         if (tip == failText) return failTemplate;
         if (tip == repeatText) return repeatTemplate;
         if (tip == wordsText) return wordsTemplate;
+        if (tip == secretText) return secretMessage;
         return tip.text;
+    }
+
+    // 瑞秋专用：不走 wordsPoint 模板，直接显示一句固定的话
+    // 没拖 secretText 就退回到 wordsText，保证不会什么都不显示
+    private void ShowSecretTip()
+    {
+        TMP_Text tip = secretText != null ? secretText : wordsText;
+
+        if (tip == null)
+        {
+            Debug.LogWarning("瑞秋已解锁，但 secretText 和 wordsText 都没拖", this);
+            return;
+        }
+
+        // 瑞秋不显示常规技能提示：先把可能还在播的成功/失败/重复提示停掉藏起来
+        if (currentFadeCo != null)
+        {
+            StopCoroutine(currentFadeCo);
+            currentFadeCo = null;
+        }
+
+        SetTipInvisible(successText);
+        SetTipInvisible(failText);
+        SetTipInvisible(repeatText);
+
+        // 如果退回到 wordsText，还要把词条队列停掉，免得两句字叠在一起
+        if (tip == wordsText)
+        {
+            if (wordTipsCo != null)
+            {
+                StopCoroutine(wordTipsCo);
+                wordTipsCo = null;
+            }
+
+            wordTipQueue.Clear();
+        }
+
+        tip.text = secretMessage;
+        currentFadeCo = StartCoroutine(FadeTipCo(tip));
     }
 
     // 协程：先淡入 → 停留 → 淡出，然后自动隐藏
@@ -659,7 +767,9 @@ public class TabletLineManager : MonoBehaviour
         // 但最稳妥是自己播完自己清
         tip.text = GetTemplateFor(tip);
 
-        if (currentFadeCo != null) currentFadeCo = null;
+        // 这里不要清 currentFadeCo：
+        // 词条提示是嵌套在 wordTipsCo 里跑的，清掉会把同时播放的技能提示句柄也弄丢
+        // 留着一个"已经跑完的协程"是无害的，下一次 StopCoroutine 也不会报错
     }
 
     private void SetAlpha(TMP_Text tip, float a)
@@ -669,12 +779,55 @@ public class TabletLineManager : MonoBehaviour
         tip.color = c;
     }
 
+    // 瑞秋解锁后的场景变化：藏掉 HideCover，显示 TeleportR
+    // warnIfMissing 只在真正解锁那一刻传 true；切场景自动重应用时传 false，避免刷警告
+    private void ApplyRachelSceneChange(bool warnIfMissing)
+    {
+        GameObject hideCover = FindInLoadedScenes("HideCover");
+        GameObject teleportR = FindInLoadedScenes("TeleportR");
+
+        if (hideCover != null) hideCover.SetActive(false);
+        if (teleportR != null) teleportR.SetActive(true);
+
+        if (warnIfMissing && (hideCover == null || teleportR == null))
+        {
+            Debug.LogWarning("瑞秋已解锁，但当前场景没同时找到 HideCover 和 TeleportR", this);
+        }
+    }
+
+    // 在所有已加载场景里按名字找物体（true = 连未激活的也找）
+    // 不能直接用 GameObject.Find，因为它找不到未激活的 TeleportR
+    private GameObject FindInLoadedScenes(string objectName)
+    {
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            Scene scene = SceneManager.GetSceneAt(i);
+            if (!scene.isLoaded) continue;
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                Transform[] allChildren = root.GetComponentsInChildren<Transform>(true);
+
+                foreach (Transform child in allChildren)
+                {
+                    if (child.name == objectName)
+                    {
+                        return child.gameObject;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
     private void HideAllTips()
     {
         SetTipInvisible(successText);
         SetTipInvisible(failText);
         SetTipInvisible(repeatText);
         SetTipInvisible(wordsText);
+        SetTipInvisible(secretText);
     }
 
     private void SetTipInvisible(TMP_Text tip)
