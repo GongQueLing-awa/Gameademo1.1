@@ -43,6 +43,9 @@ public class Sign : MonoBehaviour
 
     private void PlayerConfirm(InputAction.CallbackContext obj)
     {
+        // 游戏被暂停时（比如正在看纸张或大书），E 键不再触发任何交互
+        if (Time.timeScale == 0f) return;
+
         // 目标只可能来自 RefreshTarget，按下时直接调用即可
         if (m_targetItem == null) return;
 

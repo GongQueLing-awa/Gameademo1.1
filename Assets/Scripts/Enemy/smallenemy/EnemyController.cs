@@ -66,14 +66,27 @@ public class EnemyController : MonoBehaviour
         }
     }
 
+    private float lastFindTime;   // 上次兜底查找玩家的时间
+
     private void Update()
     {
         // 玩家正在传送时先不检测距离，不然会因为玩家还停在旧场景的坐标上被提前唤醒
-        if (SceneLoader.isTeleporting) return;
+        if (SceneLoader.isTeleporting)
+        {
+            return;
+        }
 
-        // 还没拿到玩家？那等事件吧，这帧先不动
-        // （不会像之前那样逐帧Find了，只有收到场景加载完成事件才会再试）
-        if (playerTransform == null) return;
+        // 兜底：如果场景加载完成的事件没收到（比如直接从编辑器启动某个场景），
+        // 每隔 0.5 秒自己找一次玩家，找到了就不再找了
+        if (playerTransform == null)
+        {
+            if (Time.time - lastFindTime > 0.5f)
+            {
+                lastFindTime = Time.time;
+                TryFindPlayer();
+            }
+            return;
+        }
 
         // 玩家死了，敌人就不再追人、不再攻击
         if (shootScript != null && shootScript.PlayerIsDead())
@@ -106,10 +119,9 @@ public class EnemyController : MonoBehaviour
             {
                 coolover = false;
             }
-
-
         }
     }
+
     public void EnemyDead()
     {
         enemyAnimation.BeDead();
@@ -122,11 +134,21 @@ public class EnemyController : MonoBehaviour
         }
 
     }
+
     public void MoveToPlayer()
     {
         FacePlayer();
-        Vector2 direction = (playerTransform.position - transform.position).normalized;
-        transform.position = Vector2.MoveTowards(transform.position, playerTransform.position, normalSpeed * Time.deltaTime);
+
+        // 照抄 Boss 那边验证过能正常走的写法：
+        // 只推 x，y 完全交给物理（重力、脚底碰撞）。
+        // 之前把 x 和 y 一起 MoveTowards，每帧都在和地面接触求解器打架，
+        // 结果刚体被物理钉死，看起来就是"原地跑"。
+        Vector2 pos = rb.position;
+        pos.x = Mathf.MoveTowards(pos.x, playerTransform.position.x, normalSpeed * Time.deltaTime);
+        rb.position = pos;
+
+        // 水平速度清零，避免物理速度跟我们设置的位置抢
+        rb.velocity = new Vector2(0f, rb.velocity.y);
     }
     public void FacePlayer()
     {

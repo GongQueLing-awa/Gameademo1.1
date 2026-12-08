@@ -42,6 +42,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d30501bd4d9a9d442991cb2f12456e2b
+    m_Address: HideScene
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d8e1e467c9d1f5b4b9489a1f0909535c
     m_Address: 3Sceneofenemy
     m_ReadOnly: 0

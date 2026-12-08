@@ -2164,7 +2164,7 @@ GameObject:
   - component: {fileID: 383623590}
   - component: {fileID: 383623593}
   m_Layer: 0
-  m_Name: BookofMeiyou
+  m_Name: Book meiyou
   m_TagString: interactable
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

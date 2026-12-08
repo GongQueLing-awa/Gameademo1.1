@@ -2227,6 +2227,7 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
   canTakeDamage: 1
+  hurtRate: 1
   OnHealthChange:
     m_PersistentCalls:
       m_Calls:
@@ -2509,7 +2510,7 @@ PrefabInstance:
     - target: {fileID: 3233918397395385340, guid: d9b24a8d3c42d8e42ba90517f29bbb81, type: 3}
       propertyPath: sceneToGo
       value: 
-      objectReference: {fileID: 11400000, guid: db8fa33beb3ec8d4881fc1a9930d1936, type: 2}
+      objectReference: {fileID: 11400000, guid: 86648100153c1f341a5449213b3f7c99, type: 2}
     - target: {fileID: 3233918397395385340, guid: d9b24a8d3c42d8e42ba90517f29bbb81, type: 3}
       propertyPath: loadEventSO
       value: 

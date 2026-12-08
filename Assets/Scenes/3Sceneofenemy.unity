@@ -224,11 +224,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7763214708670181033, guid: 8920a89c26332eb4b8983eb9a74fc075, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 10.68
+      value: 10.565
       objectReference: {fileID: 0}
     - target: {fileID: 7763214708670181033, guid: 8920a89c26332eb4b8983eb9a74fc075, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -8.05
+      value: -7.928
       objectReference: {fileID: 0}
     - target: {fileID: 7763214708670181033, guid: 8920a89c26332eb4b8983eb9a74fc075, type: 3}
       propertyPath: m_LocalPosition.z
@@ -8837,7 +8837,7 @@ BoxCollider2D:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 256
   m_LayerOverridePriority: 0
   m_ForceSendLayers:
     serializedVersion: 2
