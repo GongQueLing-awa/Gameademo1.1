@@ -3,7 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// 挂在场景里的书本（名字必须是 "Book XXX"）上。
-/// 玩家靠近按 E 时：书消失 → 显示对应纸张 → 解锁书名后缀对应的词条。
+/// 玩家靠近按 E 时：显示对应纸张 → 解锁书名后缀对应的词条。
+/// 这本书不会消失，可以反复触发。
 /// </summary>
 public class PickBookTouch : MonoBehaviour, IInteractable
 {
@@ -17,9 +18,6 @@ public class PickBookTouch : MonoBehaviour, IInteractable
             Debug.LogWarning($"[{name}] 名字不是 \"Book XXX\" 格式，没法找到对应的纸", this);
             return;
         }
-
-        // 书被捡走：先从场景里消失，避免再按一次
-        gameObject.SetActive(false);
 
         // 显示对应纸张（暂停游戏、藏血条等都在 PaperController 里处理）
         PaperController.ShowPaper(suffix);

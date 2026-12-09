@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -39,6 +40,12 @@ namespace MyGame.UI
         // 全局标记：玩家现在是不是正在输入文字。
         // 别的脚本（比如攻击）可以直接读它，输入时就不再响应按键。
         public static bool isTyping;
+
+        // ——教程对白订阅用的事件——
+        // 某个按钮判定成功（答案对 + 词条已解锁）
+        public event Action<DramaInputButton> OnJudgeSuccess;
+        // 某个按钮判定失败：第二个参数 true = 词条没解锁导致的，false = 真填错了
+        public event Action<DramaInputButton, bool> OnJudgeFail;
 
         // 当前正在为哪个按钮输入，没输入时是 null
         private DramaInputButton currentButton;
@@ -377,6 +384,7 @@ namespace MyGame.UI
                     pendingButtons.Remove(button); // 成功了，不再待判定
                     HandleShuPair(button);         // 第 4 页两个"书"联动
                     Succeed(button);
+                    OnJudgeSuccess?.Invoke(button); // ← 告诉教程：判定成功
                     return;
                 }
 
@@ -391,6 +399,10 @@ namespace MyGame.UI
             // 把玩家输入的字显示在按钮下方，然后退出输入模式
             ShowFailText(button, input);
             CloseInput();
+
+            // 告诉教程：判定失败了。参数 true 表示"词条没解锁导致的"
+            bool wordLockedByUnlock = isCorrect; // isCorrect=true 说明答案是对的，但我们还是走到失败了 = 词条没解锁
+            OnJudgeFail?.Invoke(button, wordLockedByUnlock);
         }
 
         // 翻页时调用：检查这一页有没有待判定的词条，有就补判定

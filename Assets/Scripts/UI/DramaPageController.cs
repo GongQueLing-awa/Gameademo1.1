@@ -29,6 +29,13 @@ namespace MyGame.UI
         // 翻页事件：翻到某一页时通知外面（参数是页码，0 基）
         public event Action<int> pageChanged;
 
+        // 外部判断"能不能翻到目标页"：返回 false 就不翻。
+        // 教程对白用它实现"这一页的对白没看完不许翻页"
+        public Func<int, bool> canGoToPage;
+
+        // 翻页被拦下时通知外面（参数是当前页）
+        public event Action<int> pageTurnBlocked;
+
         // 当前页码（0 基），只读给外面看
         public int CurrentPage => currentPage;
 
@@ -135,12 +142,27 @@ namespace MyGame.UI
 
         private void ShowPreviousPage()
         {
-            ShowPage(currentPage - 1);
+            int target = Mathf.Clamp(currentPage - 1, 0, pageCount - 1);
+            if (!CanGoToPage(target)) return;
+            ShowPage(target);
         }
 
         private void ShowNextPage()
         {
-            ShowPage(currentPage + 1);
+            int target = Mathf.Clamp(currentPage + 1, 0, pageCount - 1);
+            if (!CanGoToPage(target)) return;
+            ShowPage(target);
+        }
+
+        // 询问外部能不能翻页；被拦下就广播一下，让教程播提示
+        private bool CanGoToPage(int targetPage)
+        {
+            if (canGoToPage != null && !canGoToPage(targetPage))
+            {
+                pageTurnBlocked?.Invoke(currentPage);
+                return false;
+            }
+            return true;
         }
 
         // 只显示指定页的图片和文字，其他页全部隐藏

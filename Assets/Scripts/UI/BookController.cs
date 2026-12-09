@@ -12,7 +12,7 @@ namespace MyGame.UI
     /// </summary>
     public class BookController : MonoBehaviour
     {
-        private enum BookState
+        public enum BookState
         {
             Drama,
             Magic,
@@ -69,6 +69,14 @@ namespace MyGame.UI
 
         // 全局唯一的书管理器，捡书时让 BookIconTouch 直接找到它
         public static BookController instance;
+
+        // 大书是不是正开着。对白脚本靠它判断：
+        // 播完对白时如果书还开着，就不能把时间/玩家输入恢复成"没开书"的状态
+        public bool IsOpen => largeBook != null && largeBook.activeSelf;
+
+        // ——教程对白订阅用的事件——
+        // 切到某个页签时 Raise（参数是目标页签）
+        public event Action<BookState> OnStateChanged;
 
         // 动画参数名的哈希值，用来告诉动画"打开/关闭"
         private static readonly int isBookHash = Animator.StringToHash("isBook");
@@ -194,6 +202,9 @@ namespace MyGame.UI
         {
             lastState = newState;
             UpdatePageVisibility();
+
+            // 告诉订阅者：页签变了（比如教程对白要知道用户点了法阵 tab）
+            OnStateChanged?.Invoke(newState);
         }
 
         /// <summary>

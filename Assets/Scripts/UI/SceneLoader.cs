@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using System.Collections;
 
@@ -12,6 +13,12 @@ public class SceneLoader : MonoBehaviour
     public GameSceneSO MenuScene;
     [Header("事件广播")]
     public FadeEventSO fadeEventSO;
+
+    [Header("——内部触发：仅供教程对白订阅——")]
+    // 游戏场景刚加载完、玩家刚出现（这时原来的黑屏还在淡出）
+    public UnityAction OnGameplaySceneReady;
+    // 原来的黑屏完全褪去、画面全亮了
+    public UnityAction OnSceneVisible;
     [Header("玩家")]
     public Transform player;
     public Vector3 firstPosition;
@@ -152,11 +159,8 @@ public class SceneLoader : MonoBehaviour
             fadeEventSO.FadeOut(fadeDuration);
         }
 
-       
-
         // 记住当前场景，下一次传送才卸载得对头，懂不咯
         currentLoadedScene = sceneToLoad;
-        
 
         // 场景换完了：如果新场景是菜单就继续藏着，是游戏场景才重新露出来
         HideOrShowGameplay(sceneToLoad.sceneType != SceneType.Menu);
@@ -167,6 +171,24 @@ public class SceneLoader : MonoBehaviour
 
         // 传送彻底结束，敌人们可以正常检测距离了
         isTeleporting = false;
+
+        // 是游戏场景：通知教程"场景准备好了"（这时原来的黑屏还在淡出，教程可以先把遮挡打开）
+        if (sceneToLoad.sceneType != SceneType.Menu)
+        {
+            OnGameplaySceneReady?.Invoke();
+        }
+
+        // 等原来的淡出黑屏彻底播完
+        if (fadeScreen)
+        {
+            yield return new WaitForSecondsRealtime(fadeDuration);
+        }
+
+        // 画面完全可见了，通知教程可以开始播第一组对白
+        if (sceneToLoad.sceneType != SceneType.Menu)
+        {
+            OnSceneVisible?.Invoke();
+        }
     }
 
     // 统一决定"只有游戏里才该出现"的东西要不要显示
