@@ -310,6 +310,38 @@ namespace MyGame.UI
             }
         }
 
+        // 给结局演出用的查询：某个词条是不是已经"显示在书上"了。
+        // 只要有一份同拼音的词条物体是打开的（activeSelf），就算显示过。
+        // 书本关着、当前页不是它所在的页都没关系，看的是物体自己的开关。
+        public static bool IsWordShown(string pinyin)
+        {
+            DramaInputManager manager = FindAnyObjectByType<DramaInputManager>(FindObjectsInactive.Include);
+            if (manager == null) return false;
+
+            return manager.IsWordShownInternal(pinyin);
+        }
+
+        private bool IsWordShownInternal(string pinyin)
+        {
+            Transform textRoot = transform.Find("TextOfficials");
+            if (textRoot == null) return false;
+
+            foreach (Transform group in textRoot)
+            {
+                foreach (Transform child in group)
+                {
+                    // 按钮不是词条，跳过
+                    if (child.name.ToLower().Contains("button")) continue;
+                    if (GetPinyin(child.name) != pinyin) continue;
+
+                    // 这个字已经显示在书上了 = 玩家在大书里判定通过过
+                    if (child.gameObject.activeSelf) return true;
+                }
+            }
+
+            return false;
+        }
+
         // 拼提示框文字：第一行标题，第二行是整本书里所有已解锁词条（中文，逗号隔开）。
         // 不管鼠标指着哪个按钮，内容都一样，平等列出全部已解锁词条。
         private string BuildTooltipText()

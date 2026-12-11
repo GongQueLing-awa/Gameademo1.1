@@ -224,8 +224,13 @@ namespace MyGame.UI
             }
             else if (pageIndex == 3) // 第 4 页
             {
-                // 填错"书"：提示重试（不算完成）
-                PlayKey("BookP4Fail", BookP4FailLines);
+                // 第 4 页有三个空：前两空是"书"，第三空是"方式"。
+                // 只对第 1、2 空做"填错"判断，第三空填错不播提示
+                if (pinyin == "shu")
+                {
+                    // 填错"书"：提示重试（不算完成）
+                    PlayKey("BookP4Fail", BookP4FailLines);
+                }
             }
         }
 
