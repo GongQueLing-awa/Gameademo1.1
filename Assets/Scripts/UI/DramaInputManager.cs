@@ -65,6 +65,24 @@ namespace MyGame.UI
         private Dictionary<DramaInputButton, TMP_Text> buttonFailTexts
             = new Dictionary<DramaInputButton, TMP_Text>();
 
+        // 结局结算：把输入框、失败文本、悬停提示框全部藏起来
+        public void HideForEnding()
+        {
+            // 清掉待判定列表，避免翻页时又把词条显示出来
+            pendingButtons.Clear();
+            currentButton = null;
+            hoveredButton = null;
+
+            if (inputBox != null) inputBox.gameObject.SetActive(false);
+            if (failText != null) failText.gameObject.SetActive(false);
+            if (tooltipPanel != null) tooltipPanel.gameObject.SetActive(false);
+
+            foreach (TMP_Text text in buttonFailTexts.Values)
+            {
+                if (text != null) text.gameObject.SetActive(false);
+            }
+        }
+
         private void Awake()
         {
             if (inputBox != null)

@@ -163,6 +163,89 @@ namespace MyGame.UI
             }
         }
 
+        // ——给结局结算用的访问器——
+        public GameObject LargeBook => largeBook;
+        public Button TagDramaButton => tagDrama;
+        public Button TagMagicButton => tagMagic;
+        public Button TagSettingButton => tagSetting;
+        public Button BackgroundOverlayButton => backgroundOverlay;
+
+        // 结局结算：以“剧情页”打开大书，但不显示半透明遮罩和关闭提示
+        public void OpenForEnding()
+        {
+            lastState = BookState.Drama;
+            UpdatePageVisibility();
+
+            if (backgroundOverlay != null) backgroundOverlay.gameObject.SetActive(false);
+            if (closeHintText != null) closeHintText.gameObject.SetActive(false);
+            if (bookIcon != null) bookIcon.gameObject.SetActive(false);
+
+            Time.timeScale = 0f;
+            if (playerController != null && playerController.inputControl != null)
+            {
+                playerController.inputControl.Disable();
+            }
+
+            StartCoroutine(OpenForEndingCo());
+        }
+
+        // 和点击 BookIcon 一样：激活大书 -> 等一帧 -> 播打开动画
+        private IEnumerator OpenForEndingCo()
+        {
+            if (largeBook != null) largeBook.SetActive(true);
+
+            if (bookAnimator != null)
+            {
+                bookAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+                yield return null;
+                bookAnimator.SetBool(isBookHash, true);
+            }
+        }
+
+        // 回菜单 / 重启时，把页签和背景遮罩的点击事件恢复原样
+        public void RebindTagButtons()
+        {
+            if (tagDrama != null)
+            {
+                tagDrama.onClick.RemoveAllListeners();
+                tagDrama.onClick.AddListener(() => SwitchState(BookState.Drama));
+            }
+
+            if (tagMagic != null)
+            {
+                tagMagic.onClick.RemoveAllListeners();
+                tagMagic.onClick.AddListener(() => SwitchState(BookState.Magic));
+            }
+
+            if (tagSetting != null)
+            {
+                tagSetting.onClick.RemoveAllListeners();
+                tagSetting.onClick.AddListener(() => SwitchState(BookState.Setting));
+            }
+
+            if (backgroundOverlay != null)
+            {
+                backgroundOverlay.onClick.RemoveAllListeners();
+                backgroundOverlay.onClick.AddListener(HandleCloseBook);
+            }
+
+            ResetTagsToOriginal();
+        }
+
+        // 结局结算：收起大书（保留暂停，后面的标题和按钮还要用）
+        public void CloseForEnding()
+        {
+            if (bookAnimator != null)
+            {
+                bookAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+                bookAnimator.SetBool(isBookHash, false);
+            }
+
+            if (largeBook != null) largeBook.SetActive(false);
+            if (backgroundOverlay != null) backgroundOverlay.gameObject.SetActive(false);
+            if (closeHintText != null) closeHintText.gameObject.SetActive(false);
+        }
+
         #region Private Methods
 
         /// <summary>

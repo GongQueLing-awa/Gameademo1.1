@@ -22,6 +22,24 @@ namespace MyGame.UI
         // static HashSet：整个游戏只有一份，保证单次运行不会重复播
         private static readonly HashSet<string> playedKeys = new HashSet<string>();
 
+        // 结局结算开始后置为 true，教程不再播任何对白
+        public static bool IsSuppressed;
+
+        // 玩家主动“从头开始”时调用：清掉本局教程记录，教程会重新播。
+        // 回档 / 读档不走这里，教程保持已完成状态。
+        public static void ResetForNewJourney()
+        {
+            playedKeys.Clear();
+            IsSuppressed = false;
+
+            TutorialDialogue tutorial = FindAnyObjectByType<TutorialDialogue>(FindObjectsInactive.Include);
+            if (tutorial != null)
+            {
+                tutorial.finishedKeys.Clear();
+                tutorial.currentKey = null;
+            }
+        }
+
         // 真正"完整播完"的 key。翻页限制看的是这个（开始了但没看完不算）
         private readonly HashSet<string> finishedKeys = new HashSet<string>();
 
@@ -312,6 +330,7 @@ namespace MyGame.UI
         // 播放某段对白，key 用来保证只播一次
         private void PlayKey(string key, string[] lines)
         {
+            if (IsSuppressed) return;              // 结局结算开始后，教程不再播任何对白
             if (playedKeys.Contains(key)) return; // 已经播过了，这次跳过
             if (lines == null || lines.Length == 0) return;
 

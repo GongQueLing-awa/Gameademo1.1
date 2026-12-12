@@ -3,6 +3,7 @@ using UnityEngine.AddressableAssets;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using System.Collections;
+using MyGame.UI;
 
 public class SceneLoader : MonoBehaviour
 {
@@ -211,7 +212,10 @@ public class SceneLoader : MonoBehaviour
     }
     public void NewJourney()
     {
-         NewGame();
+        // 从头开始玩：教程恢复成未完成状态
+        TutorialDialogue.ResetForNewJourney();
+
+        NewGame();
     }
 
 }

@@ -3,6 +3,9 @@ using UnityEngine;
 using UnityEngine.Audio;
 public class AudioManager : MonoBehaviour
 {
+    // 全局唯一，结局流程要直接叫停 BGM / 音效
+    public static AudioManager instance;
+
     [Header("事件监听")]
     public PlayAudioEventSO BGMAudioEvent;
     public PlayAudioEventSO FxAudioEvent;
@@ -20,6 +23,8 @@ public class AudioManager : MonoBehaviour
     // 保证场景里 playOnEnable 的 AudioDefination 抛事件时，这里已经在监听
     private void Awake()
     {
+        instance = this;
+
         // 先减再加：关闭域重载时 SO 上可能残留上次的委托，避免重复订阅
         if (BGMAudioEvent != null)
         {
@@ -97,6 +102,24 @@ public class AudioManager : MonoBehaviour
         }
 
         FXSource.PlayOneShot(audioClip);
+    }
+
+    // 立即停掉当前 BGM（结局在点击传送的瞬间调用）
+    public void StopBGM()
+    {
+        if (BGMSource != null)
+        {
+            BGMSource.Stop();
+        }
+    }
+
+    // 立即停掉所有正在播的 FX（开始显示大书时用来关地震音效）
+    public void StopFX()
+    {
+        if (FXSource != null)
+        {
+            FXSource.Stop();
+        }
     }
 
     // 设置音量：根据事件参数调整音效

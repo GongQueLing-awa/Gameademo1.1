@@ -1,3 +1,4 @@
+using MyGame.UI;
 using UnityEngine;
 
 // Boss 状态机 + 反应动画。挂在 Boss 根物体上。
@@ -19,6 +20,9 @@ public class BossController : MonoBehaviour
     private int playerBodyLayerMask;     // 玩家身体所在层的 bit，用于被动期碰撞排除
 
     // ---- 状态标记 ----
+    // 这局里 Boss 有没有被真正打死过（结局判定用，重开/回档重新进场景会重置）
+    public static bool hasDiedThisRun;
+
     private bool fighting;    // 是否已开战
     private bool dead;        // 是否死亡
     private bool busy;        // 是否正在播攻击动画（锁）
@@ -239,6 +243,14 @@ public class BossController : MonoBehaviour
     void Die()
     {
         dead = true;
+        hasDiedThisRun = true;
+
+        // 告诉结局管理器：Boss 死了，之后所有传送都要被坏结局拦下
+        if (EndingManager.instance != null)
+        {
+            EndingManager.instance.NotifyBossKilled();
+        }
+
         anim.SetBool("isDead", true);
 
         // 关掉所有碰撞体，让玩家能穿过尸体

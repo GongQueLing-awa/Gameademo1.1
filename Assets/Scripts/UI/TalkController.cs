@@ -58,6 +58,18 @@ namespace MyGame.UI
         // 别的脚本靠它在"第二句开始播放"这种时机做事，比如解锁词条
         public static event Action<int> LineStarted;
 
+        // 现在这段对白是不是还在播。结局流程靠它等对白播完。
+        public bool IsTalking => isTalking;
+
+        // 是不是"最后一句打完、停住等外部点按钮"的状态
+        public bool IsHolding => isHolding;
+
+        // 这次对白是否以"挂起"方式结束（最后一句等按钮）
+        private bool holdAtEnd;
+
+        // 正在挂起等按钮：这段时间鼠标点击不推进对白
+        private bool isHolding;
+
         // 这次要播的所有句子，每句格式是“说话人：话语”
         private string[] talkLines;
 
@@ -152,6 +164,9 @@ namespace MyGame.UI
             // 没在播，或者正在淡入淡出，就不处理点击
             if (!isTalking || isFading) return;
 
+            // 最后一句停住等 是 / 否 按钮时，点哪儿都不推进对白
+            if (isHolding) return;
+
             // 一句话显示完、正在等点击的时候，小图片上下晃动
             BobNextImage();
 
@@ -176,6 +191,18 @@ namespace MyGame.UI
         // 返回 true 表示这段对白真的开始播了，false 表示没播起来（没找到对话框 / 已经有一段在播）
         public static bool PlayTalk(params string[] lines)
         {
+            return PlayTalkWithHold(false, lines);
+        }
+
+        // 和 PlayTalk 一样，但最后一句打完后停住不渐隐，等 EndHold() 再结束。
+        // 停住期间鼠标点击不会推进，专门用来放"是 / 否"这种按钮。
+        public static bool PlayTalkHold(params string[] lines)
+        {
+            return PlayTalkWithHold(true, lines);
+        }
+
+        private static bool PlayTalkWithHold(bool holdAtEnd, string[] lines)
+        {
             if (instance == null)
             {
                 // 连未激活的物体一起找：TalkFlame 可能被临时关掉了
@@ -194,11 +221,20 @@ namespace MyGame.UI
                 instance.gameObject.SetActive(true);
             }
 
-            return instance.PlayTalkInternal(lines);
+            return instance.PlayTalkInternal(lines, holdAtEnd);
+        }
+
+        // 外部（比如"是 / 否"按钮）调用：结束挂起，让对话框接着渐隐
+        public void EndHold()
+        {
+            if (!isHolding) return;
+
+            isHolding = false;
+            clickRequested = true;
         }
 
         // 真正开始播放：记下句子，启动协程
-        private bool PlayTalkInternal(string[] lines)
+        private bool PlayTalkInternal(string[] lines, bool holdAtEnd)
         {
             // 已经在播了，就不叠着再播一段
             if (isTalking) return false;
@@ -214,6 +250,8 @@ namespace MyGame.UI
             talkLines = lines;
             lineIndex = 0;
             isTalking = true;
+            this.holdAtEnd = holdAtEnd;
+            isHolding = false;
 
             StartCoroutine(TalkRoutine());
             return true;
@@ -308,18 +346,42 @@ namespace MyGame.UI
                 skipRequested = false;
 
                 // ---- 一句话说完：小图片出现，等玩家点击 ----
-                if (nextImage != null)
+                bool isLastLine = lineIndex == talkLines.Length - 1;
+
+                if (holdAtEnd && isLastLine)
                 {
-                    nextImage.SetActive(true);
-                    if (imageRect != null) imageRect.anchoredPosition = imageStartPos;
+                    // 最后一句：不显示小箭头，停住等外部点 是 / 否
+                    if (nextImage != null) nextImage.SetActive(false);
+
+                    // 挂起时要能点按钮，先把 UI 点击打开（对白期间本来是关着的）
+                    if (savedEventSystem != null)
+                    {
+                        savedEventSystem.enabled = eventSystemWasEnabled;
+                    }
+
+                    isHolding = true;
+
+                    // 挂起期间鼠标点击不推进；EndHold() 会把 isHolding 关掉
+                    while (isHolding)
+                    {
+                        yield return null;
+                    }
+                }
+                else
+                {
+                    if (nextImage != null)
+                    {
+                        nextImage.SetActive(true);
+                        if (imageRect != null) imageRect.anchoredPosition = imageStartPos;
+                    }
+
+                    while (!clickRequested)
+                    {
+                        yield return null;
+                    }
                 }
 
-                while (!clickRequested)
-                {
-                    yield return null;
-                }
-
-                // 点过了，收起小图片，准备下一句
+                // 点过了（或挂起结束），收起小图片，准备下一句
                 if (nextImage != null) nextImage.SetActive(false);
                 lineIndex++;
             }
@@ -353,6 +415,8 @@ namespace MyGame.UI
 
             isFading = false;
             isTalking = false;
+            isHolding = false;
+            holdAtEnd = false;
 
             // 最后再广播"这段对白播完了"，订阅者（教程）可以做下一件事
             TalkFinished?.Invoke();
