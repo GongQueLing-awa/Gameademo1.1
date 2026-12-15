@@ -753,6 +753,110 @@ namespace MyGame.UI
             return s.Trim(); // 去掉首尾空格
         }
 
+        // ===== 存档：词条解锁 / 判定结果 / 填错的字 =====
+        // 书本关闭时这个物体是未激活的，所以由 SceneLoader 在存档时主动调用这里
+        public void SaveWordData(Data data)
+        {
+            Transform root = transform.Find("TextOfficials");
+            if (root == null) return;
+
+            foreach (Transform group in root)
+            {
+                foreach (Transform child in group)
+                {
+                    string path = group.name + "/" + child.name;
+
+                    // 词条：存解锁状态和当前显隐
+                    DramaWordEntry word = child.GetComponent<DramaWordEntry>();
+                    if (word != null)
+                    {
+                        data.boolSaveData["wordUnlocked_" + path] = word.unlocked;
+                        data.boolSaveData["wordShown_" + path] = child.gameObject.activeSelf;
+                        continue;
+                    }
+
+                    // 输入按钮：显隐就能表示这个空有没有判定成功
+                    if (child.GetComponent<DramaInputButton>() != null)
+                    {
+                        data.boolSaveData["buttonShown_" + path] = child.gameObject.activeSelf;
+                    }
+                }
+            }
+
+            // 填错的字：每个按钮一份文本，把内容和显隐都存下来
+            foreach (var pair in buttonFailTexts)
+            {
+                if (pair.Key == null || pair.Value == null) continue;
+
+                string path = pair.Key.transform.parent.name + "/" + pair.Key.name;
+                data.textSaveData["failText_" + path] = pair.Value.text;
+                data.boolSaveData["failShown_" + path] = pair.Value.gameObject.activeSelf;
+            }
+        }
+
+        public void LoadWordData(Data data)
+        {
+            // 读档后以存档里的判定结果为准，旧场景留下的待判定记录清掉
+            pendingButtons.Clear();
+
+            Transform root = transform.Find("TextOfficials");
+            if (root == null) return;
+
+            foreach (Transform group in root)
+            {
+                foreach (Transform child in group)
+                {
+                    string path = group.name + "/" + child.name;
+
+                    DramaWordEntry word = child.GetComponent<DramaWordEntry>();
+                    if (word != null)
+                    {
+                        string unlockKey = "wordUnlocked_" + path;
+                        if (data.boolSaveData.ContainsKey(unlockKey))
+                        {
+                            word.unlocked = data.boolSaveData[unlockKey];
+                        }
+
+                        string showKey = "wordShown_" + path;
+                        if (data.boolSaveData.ContainsKey(showKey))
+                        {
+                            child.gameObject.SetActive(data.boolSaveData[showKey]);
+                        }
+                        continue;
+                    }
+
+                    if (child.GetComponent<DramaInputButton>() != null)
+                    {
+                        string showKey = "buttonShown_" + path;
+                        if (data.boolSaveData.ContainsKey(showKey))
+                        {
+                            child.gameObject.SetActive(data.boolSaveData[showKey]);
+                        }
+                    }
+                }
+            }
+
+            // 恢复填错的字；存档里没有的说明当时还没填错，要清掉
+            foreach (var pair in buttonFailTexts)
+            {
+                if (pair.Key == null || pair.Value == null) continue;
+
+                string path = pair.Key.transform.parent.name + "/" + pair.Key.name;
+                string key = "failText_" + path;
+
+                if (data.textSaveData.ContainsKey(key))
+                {
+                    pair.Value.text = data.textSaveData[key];
+                    pair.Value.gameObject.SetActive(data.GetBool("failShown_" + path));
+                }
+                else
+                {
+                    pair.Value.text = string.Empty;
+                    pair.Value.gameObject.SetActive(false);
+                }
+            }
+        }
+
         // 拼音词缀对应的标准答案
         private string GetAnswer(string pinyin)
         {

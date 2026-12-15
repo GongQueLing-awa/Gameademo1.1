@@ -315,7 +315,29 @@ public class EndingBookUI : MonoBehaviour
 
     private void HandleRemove()
     {
-        Debug.Log("[EndingBookUI] 回退到上个存档点（功能未实现）", this);
+        Time.timeScale = 1f;
+
+        // 先把结局界面、标题、按钮、书页恢复成没进结局的样子
+        ResetForMenu();
+
+        // 结局流程状态（Boss 击杀标记、好结局标记、是/否按钮、黑屏、玩家输入）全部复位
+        if (EndingManager.instance != null)
+        {
+            EndingManager.instance.ResetForCheckpoint();
+        }
+
+        // 关掉结局用的 BGM 和音效
+        if (AudioManager.instance != null)
+        {
+            AudioManager.instance.StopBGM();
+            AudioManager.instance.StopFX();
+        }
+
+        // 读取上一个存档点：切回存档场景、站在存档点、恢复所有数据
+        if (DataManager.instance != null)
+        {
+            DataManager.instance.Load();
+        }
     }
 
     private void PlayFail()

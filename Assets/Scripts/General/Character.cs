@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Events;
-public class Character : MonoBehaviour
+public class Character : MonoBehaviour,ISaveable
 {
     [Header("事件监听")]
     public VoidEventSO newGameEventSO; 
@@ -34,10 +34,14 @@ public class Character : MonoBehaviour
     private void OnEnable()
     {
         newGameEventSO.OnEventRaised += NewGame;
+        ISaveable saveable = this;
+        saveable.RegisterSaveData();
     }
     private void OnDisable()
     {
         newGameEventSO.OnEventRaised -= NewGame;
+        ISaveable saveable = this;
+        saveable.UnRegisterSaveData();
     }
     public UnityEvent<Character> OnHealthChange;
     private void Update()
@@ -112,5 +116,64 @@ public class Character : MonoBehaviour
             wudiIf= true;
             wudiCounter = wudiTime;
         }
+    }
+
+    public DataDefination GetDataID()
+    {
+        return GetComponent<DataDefination>();
+    }
+
+    public void GetSaveData(Data data)
+    {
+       DataDefination def = GetDataID();
+
+       // 没有 DataDefination 的角色（比如洞穴里的观赏怪）不参与存档
+       if(def == null) return;
+
+       string id = def.ID;
+
+       // 只有玩家身上才有 PlayerController，敌人身上没有；
+       // 拿不到就说明不是玩家，不存能量
+       PlayerController player = GetComponent<PlayerController>();
+
+       if(data.characterPosDict.ContainsKey(id)){
+
+           data.characterPosDict[id] = transform.position;
+           data.floatSaveData[id+"Health"] = this.currentHealth;
+
+           if(player != null){
+               data.floatSaveData[id+"Energy"] = player.energy;
+           }
+       }else{
+           data.characterPosDict.Add(id,transform.position);
+           data.floatSaveData.Add(id+"Health",this.currentHealth);
+
+           if(player != null){
+               data.floatSaveData.Add(id+"Energy",player.energy);
+           }
+       }
+    }
+
+    public void LoadData(Data data)
+    {
+        DataDefination def = GetDataID();
+
+        // 和存档一样：没有存档身份的角色直接跳过
+        if(def == null) return;
+
+        string id = def.ID;
+
+        if(data.characterPosDict.ContainsKey(id)){
+            transform.position = data.characterPosDict[id];
+            this.currentHealth = data.floatSaveData[id+"Health"];
+            OnHealthChange?.Invoke(this);
+
+            // 能量也只还给玩家
+            PlayerController player = GetComponent<PlayerController>();
+            if(player != null){
+                player.energy = data.floatSaveData[id+"Energy"];
+            }
+        }
+
     }
 }

@@ -25,6 +25,7 @@ public class BossIntroDialogue : MonoBehaviour
     private static readonly string[] lines =
     {
         "怪物：{tanxianzhe|探险者}……",
+        "你：……你在说什么？", 
         "怪物：{guaiwu|怪物}……{meiyou|没有}{fangshi|方式}……{goutong|沟通}。",
         "怪物：{guaiwu|怪物}……{meiyou|没有}{chouhen|仇恨}……{renlei|人类}。",
         "怪物：{guaiwu|怪物}……{meiyou|没有}{kewang|渴望}……{zhandou|战斗}。",

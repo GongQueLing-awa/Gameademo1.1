@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 7609912388431280726}
   - component: {fileID: 5254395884343114591}
   - component: {fileID: 8399391422370278897}
+  - component: {fileID: -782028274693163224}
   m_Layer: 8
   m_Name: shoot clone
   m_TagString: Untagged
@@ -98,7 +99,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6fcdf12567c990c4881fe9b90cae8608, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  controller: {fileID: 0}
 --- !u!58 &8399391422370278897
 CircleCollider2D:
   m_ObjectHideFlags: 0
@@ -134,3 +134,17 @@ CircleCollider2D:
   m_Offset: {x: 0.81088126, y: -0.030873716}
   serializedVersion: 2
   m_Radius: 0.43979967
+--- !u!114 &-782028274693163224
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 459400394877500831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86c276af8f578ea4d9fb50d08a373f69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  persistentType: 0
+  ID: 10c5ac98-867b-4ed7-8194-ae4c140a7412

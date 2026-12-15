@@ -21,6 +21,7 @@ GameObject:
   - component: {fileID: 1532203119505336537}
   - component: {fileID: 6171382030440374138}
   - component: {fileID: 8014593529244662212}
+  - component: {fileID: -7745491275390250035}
   m_Layer: 8
   m_Name: Smallenemy
   m_TagString: Untagged
@@ -77,9 +78,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 22018d2ce60991946ab4d58c73ccde69, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  shootOrigin: {fileID: 0}
-  moveSpeed: 5
-  anim: {fileID: 0}
+  bulletObj: {fileID: 0}
+  bulletSpeed: 5
+  gunTip: {fileID: 0}
   minX: -45
   maxX: 45
   minY: -5
@@ -171,6 +172,8 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+  canTakeDamage: 1
+  hurtRate: 1
   OnHealthChange:
     m_PersistentCalls:
       m_Calls: []
@@ -399,6 +402,20 @@ MonoBehaviour:
   playAudioEvent: {fileID: 11400000, guid: fe79cbd1b42b62c42ba835d53642aa39, type: 2}
   audioClip: {fileID: 8300000, guid: bb6cdd13aeb95f743847b1cd460889bc, type: 3}
   playOnEnable: 0
+--- !u!114 &-7745491275390250035
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1482347258260752334}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86c276af8f578ea4d9fb50d08a373f69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  persistentType: 0
+  ID: 9e10f117-9dd4-4c84-a4b6-acb21ce5fe99
 --- !u!1 &8477481531593988616
 GameObject:
   m_ObjectHideFlags: 0

@@ -2047,6 +2047,7 @@ GameObject:
   - component: {fileID: 601974526}
   - component: {fileID: 601974525}
   - component: {fileID: 601974528}
+  - component: {fileID: 601974529}
   m_Layer: 8
   m_Name: Boss
   m_TagString: Untagged
@@ -2424,6 +2425,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   triggerDistanceX: 7
+--- !u!114 &601974529
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 601974514}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86c276af8f578ea4d9fb50d08a373f69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  persistentType: 0
+  ID: 6a1ab23a-b3a3-44bf-95c6-42d061749361
 --- !u!1001 &612977870
 PrefabInstance:
   m_ObjectHideFlags: 0

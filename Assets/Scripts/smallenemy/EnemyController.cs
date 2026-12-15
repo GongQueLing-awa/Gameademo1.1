@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Events;
 
-public class EnemyController : MonoBehaviour
+public class EnemyController : MonoBehaviour, ISaveable
 {
     Rigidbody2D rb;
     public Transform playerTransform;
@@ -34,6 +34,9 @@ public class EnemyController : MonoBehaviour
     // 订阅场景加载完成事件——场景切换时靠这个拿到玩家
     private void OnEnable()
     {
+        ISaveable saveable = this;
+        saveable.RegisterSaveData();
+
         SceneLoader loader = FindObjectOfType<SceneLoader>();
         if (loader != null && loader.loadEventSO != null)
         {
@@ -43,6 +46,9 @@ public class EnemyController : MonoBehaviour
 
     private void OnDisable()
     {
+        ISaveable saveable = this;
+        saveable.UnRegisterSaveData();
+
         SceneLoader loader = FindObjectOfType<SceneLoader>();
         if (loader != null && loader.loadEventSO != null)
         {
@@ -72,6 +78,12 @@ public class EnemyController : MonoBehaviour
     {
         // 玩家正在传送时先不检测距离，不然会因为玩家还停在旧场景的坐标上被提前唤醒
         if (SceneLoader.isTeleporting)
+        {
+            return;
+        }
+
+        // 读档后已经死了的敌人只留尸体，不再追人、不再攻击
+        if (enemyAnimation.isDead)
         {
             return;
         }
@@ -126,6 +138,10 @@ public class EnemyController : MonoBehaviour
     {
         enemyAnimation.BeDead();
 
+        // 死亡动画播完前记住这只怪已经死了，
+        // 因为动画事件会把它 SetActive(false)，之后它就不再注册存档了
+        deadEnemyKeys.Add(Data.GetObjectKey(this));
+
         // 敌人一死，马上把飞在空中的子弹藏起来
         // 不然敌人的物体被关掉后子弹会停在半路，还留着碰撞体能碰到玩家
         if (shootScript != null)
@@ -133,6 +149,75 @@ public class EnemyController : MonoBehaviour
             shootScript.HideBullet();
         }
 
+    }
+
+    // 已经死掉的小怪钥匙（对象被关掉后靠它进存档）
+    private static HashSet<string> deadEnemyKeys = new HashSet<string>();
+
+    public static void ClearDeadStates()
+    {
+        deadEnemyKeys.Clear();
+    }
+
+    // 读档时按存档重建死亡表
+    public static void RebuildDeadStates(Data data)
+    {
+        deadEnemyKeys.Clear();
+
+        foreach (var pair in data.boolSaveData)
+        {
+            if (pair.Value && pair.Key.StartsWith("enemyDead_"))
+            {
+                deadEnemyKeys.Add(pair.Key.Substring("enemyDead_".Length));
+            }
+        }
+    }
+
+    // 存档时把死亡表合并进 Data
+    public static void MergeDeadStates(Data data)
+    {
+        foreach (string key in deadEnemyKeys)
+        {
+            data.boolSaveData["enemyDead_" + key] = true;
+        }
+    }
+
+    public DataDefination GetDataID()
+    {
+        return GetComponentInParent<DataDefination>();
+    }
+
+    public void GetSaveData(Data data)
+    {
+        string key = Data.GetObjectKey(this);
+
+        data.boolSaveData["enemyDead_" + key] = enemyAnimation.isDead;
+
+        // 尸体还没被动画事件关掉时，也记进死亡表
+        if (enemyAnimation.isDead)
+        {
+            deadEnemyKeys.Add(key);
+        }
+        else
+        {
+            // 这只怪现在是活的，把表里可能残留的旧死亡记录去掉
+            deadEnemyKeys.Remove(key);
+        }
+    }
+
+    public void LoadData(Data data)
+    {
+        string key = Data.GetObjectKey(this);
+
+        bool dead = data.GetBool("enemyDead_" + key);
+
+        enemyAnimation.RestoreState(dead);
+
+        // 已经死了的敌人，空中的子弹也一起清掉
+        if (dead && shootScript != null)
+        {
+            shootScript.HideBullet();
+        }
     }
 
     public void MoveToPlayer()

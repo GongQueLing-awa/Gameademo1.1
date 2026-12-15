@@ -4,7 +4,7 @@ using UnityEngine;
 // Boss 状态机 + 反应动画。挂在 Boss 根物体上。
 // 全程用 transform.position（Boss 身体中心，pivot 已调正）。
 // 攻击"播完"由动画事件通知：attack2 最后一帧调 OnPlainEnd，attackup 调 OnHeadEnd，attack1 调 OnJumpAtkEnd。
-public class BossController : MonoBehaviour
+public class BossController : MonoBehaviour, ISaveable
 {
     // ---- 组件（Awake 里自动找，不用手动拖）----
     private Animator anim;
@@ -34,6 +34,10 @@ public class BossController : MonoBehaviour
     private float openCd;     // 开场保护
     private float atkCd;      // 平地/跳劈共用冷却
     private float headCd;     // 头顶冷却
+
+    // 读档相关：刚恢复完血量的那一帧，不要把"血量变少"当成受击
+    private bool justLoaded;
+    private bool needShowBossBar;   // 读档恢复成开战后，等 Start 再补显示血条
 
     // ---- 跳劈临时记录 ----
     private float groundY;    // 起跳点高度
@@ -99,6 +103,9 @@ public class BossController : MonoBehaviour
     // 复用项目现成的"场景加载完成"通知（SmallEnemy 也这么干），不是自己造事件
     void OnEnable()
     {
+        ISaveable saveable = this;
+        saveable.RegisterSaveData();
+
         SceneLoader loader = FindObjectOfType<SceneLoader>();
         if (loader != null && loader.loadEventSO != null)
             loader.loadEventSO.OnSceneLoaded += OnSceneLoaded;
@@ -106,6 +113,9 @@ public class BossController : MonoBehaviour
 
     void OnDisable()
     {
+        ISaveable saveable = this;
+        saveable.UnRegisterSaveData();
+
         SceneLoader loader = FindObjectOfType<SceneLoader>();
         if (loader != null && loader.loadEventSO != null)
             loader.loadEventSO.OnSceneLoaded -= OnSceneLoaded;
@@ -148,6 +158,13 @@ public class BossController : MonoBehaviour
         if (SceneLoader.isTeleporting) return;   // 传送时先不动，避免玩家还在旧坐标
         if (player == null) return;   // 还没找到玩家，这帧跳过
         if (hp == null) return;
+
+        // 刚读档：先把 lastHp 对齐到恢复后的血量，避免被当成"受击"
+        if (justLoaded)
+        {
+            lastHp = hp.currentHealth;
+            justLoaded = false;
+        }
 
         // 只有玩家“确实挥出了攻击判定”时 Boss 才能受伤：
         // isAttack 只代表按了键，真正有判定要看 Hitbox 碰撞体是否被动画打开。
@@ -260,6 +277,84 @@ public class BossController : MonoBehaviour
         // 停住不再动
         rb.velocity = Vector2.zero;
         rb.simulated = false;
+    }
+
+    // 读档恢复成"已开战"：不播提示，只把状态补上
+    void RestoreFight()
+    {
+        fighting = true;
+        openCd = openGap;
+        anim.SetBool("beginFight", true);
+
+        if (bodyCol != null)
+            bodyCol.excludeLayers = bodyCol.excludeLayers.value & ~playerBodyLayerMask;
+        if (bossAttack != null) bossAttack.enabled = true;
+        if (hp != null) hp.canTakeDamage = true;
+
+        // 血条等 Start 里再补显示，避免被血量事件覆盖
+        needShowBossBar = true;
+    }
+
+    // 读档恢复成"已死亡"：不通知结局，只保持死亡状态
+    void RestoreDead()
+    {
+        dead = true;
+        anim.SetBool("isDead", true);
+
+        Collider2D[] cols = GetComponentsInChildren<Collider2D>();
+        for (int i = 0; i < cols.Length; i++) cols[i].enabled = false;
+
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+            rb.simulated = false;
+        }
+    }
+
+    void Start()
+    {
+        // 读档恢复成开战后，等所有 LoadData 跑完再统一显示血条
+        if (needShowBossBar && !dead)
+        {
+            UIManager ui = FindAnyObjectByType<UIManager>(FindObjectsInactive.Include);
+            if (ui != null) ui.SetBossBarVisible(true);
+        }
+    }
+
+    public DataDefination GetDataID()
+    {
+        return GetComponentInParent<DataDefination>();
+    }
+
+    public void GetSaveData(Data data)
+    {
+        string key = Data.GetObjectKey(this);
+
+        data.boolSaveData["bossFighting_" + key] = fighting;
+        data.boolSaveData["bossDead_" + key] = dead;
+
+        // 结局拦截用的"这局打死过 Boss"也跟着存档走
+        data.boolSaveData["bossDiedThisRun"] = hasDiedThisRun;
+    }
+
+    public void LoadData(Data data)
+    {
+        string key = Data.GetObjectKey(this);
+
+        bool deadSaved = data.GetBool("bossDead_" + key);
+        bool fightingSaved = data.GetBool("bossFighting_" + key);
+
+        hasDiedThisRun = data.GetBool("bossDiedThisRun");
+        justLoaded = true;
+
+        if (deadSaved)
+        {
+            RestoreDead();
+        }
+        else if (fightingSaved)
+        {
+            RestoreFight();
+        }
     }
 
     // ===== 平地攻击 / 头顶攻击 =====

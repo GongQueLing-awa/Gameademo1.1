@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 using System.Collections;
 using MyGame.UI;
 
-public class SceneLoader : MonoBehaviour
+public class SceneLoader : MonoBehaviour,ISaveable
 {
     [Header("事件监听")]
     public SceneLoadEventSO loadEventSO;
@@ -90,6 +90,8 @@ public class SceneLoader : MonoBehaviour
     {
         loadEventSO.loadRequestEvent += OnLoadRequestEvent;
         newGameEventSO.OnEventRaised += NewJourney;
+        ISaveable saveable = this;
+        saveable.RegisterSaveData();
     }
 
     private void OnDisable()
@@ -97,6 +99,8 @@ public class SceneLoader : MonoBehaviour
         loadEventSO.loadRequestEvent -= OnLoadRequestEvent;
         newGameEventSO.OnEventRaised -=NewJourney;
         isTeleporting = false;
+        ISaveable saveable = this;
+        saveable.UnRegisterSaveData();
     }
     private void NewGame(){
         sceneToLoad = firstLoadScene;
@@ -173,6 +177,12 @@ public class SceneLoader : MonoBehaviour
         // 传送彻底结束，敌人们可以正常检测距离了
         isTeleporting = false;
 
+        // 新场景里的对象都已经生成，读档状态到此结束
+        if (DataManager.instance != null)
+        {
+            DataManager.instance.FinishLoading();
+        }
+
         // 是游戏场景：通知教程"场景准备好了"（这时原来的黑屏还在淡出，教程可以先把遮挡打开）
         if (sceneToLoad.sceneType != SceneType.Menu)
         {
@@ -215,7 +225,91 @@ public class SceneLoader : MonoBehaviour
         // 从头开始玩：教程恢复成未完成状态
         TutorialDialogue.ResetForNewJourney();
 
+        // 新的一局：清空上一局存档，书重新变回没捡到
+        if (DataManager.instance != null)
+        {
+            DataManager.instance.ClearSaveData();
+        }
+
+        BookIconTouch.bookPicked = false;
+
+        // 结局和 Boss 击杀标记也回到初始状态
+        BossController.hasDiedThisRun = false;
+        if (EndingManager.instance != null)
+        {
+            EndingManager.instance.SetBossKilled(false);
+        }
+
+        EnemyController.ClearDeadStates();
+
         NewGame();
     }
 
+    public DataDefination GetDataID()
+    {
+       return GetComponent<DataDefination>();
+    }
+
+    public void GetSaveData(Data data)
+    {
+        data.SaveGameScene(currentLoadedScene);
+
+        // 书捡没捡是全局状态，跟着场景一起存
+        data.boolSaveData["bookPicked"] = BookIconTouch.bookPicked;
+
+        // 词条解锁、判定结果、填错的字（书本物体关着也能存）
+        DramaInputManager dramaInput = FindAnyObjectByType<DramaInputManager>(FindObjectsInactive.Include);
+        if (dramaInput != null)
+        {
+            dramaInput.SaveWordData(data);
+        }
+
+        // 已经被打死并关掉的小怪，对象不在场上了，从静态表合并进存档
+        EnemyController.MergeDeadStates(data);
+
+        // Boss 击杀标记是全局状态，当前场景没有 Boss 时也要能存进去
+        data.boolSaveData["bossDiedThisRun"] = BossController.hasDiedThisRun;
+    }
+
+    public void LoadData(Data data)
+    {
+        var playerID=player.GetComponent<DataDefination>().ID;
+
+        // 没有存档（没按过存档点）就直接不动
+        if(!data.characterPosDict.ContainsKey(playerID)) return;
+
+        // 壁画的两个填空属于结局流程，读档后回到“还没解”的状态
+        PaintingInput.isShiSolved = false;
+        PaintingInput.isChuangzaoSolved = false;
+
+        // 先恢复“书捡没捡”，新场景里的捡书物体和书本图标会按它显示
+        BookIconTouch.bookPicked = data.GetBool("bookPicked");
+
+        // 按存档重建“哪些小怪已经死了”
+        EnemyController.RebuildDeadStates(data);
+
+        // 词条解锁、判定结果、填错的字
+        DramaInputManager dramaInput = FindAnyObjectByType<DramaInputManager>(FindObjectsInactive.Include);
+        if (dramaInput != null)
+        {
+            dramaInput.LoadWordData(data);
+        }
+
+        // 结局里 BOSS 死没死也跟着存档走，回退存档点时按这份数据复位
+        BossController.hasDiedThisRun = data.GetBool("bossDiedThisRun");
+
+        if (EndingManager.instance != null)
+        {
+            EndingManager.instance.SetBossKilled(data.GetBool("bossDiedThisRun"));
+        }
+
+        sceneToLoad=data.GetSavedScene();
+        // 回退到玩家按下 E 那一刻站的坐标
+        positionToGo=data.characterPosDict[playerID];
+
+        // 告诉 DataManager：接下来生成的新对象都要套用存档
+        DataManager.instance.isLoadingSave = true;
+
+        OnLoadRequestEvent(sceneToLoad,positionToGo,true);
+    }
 }

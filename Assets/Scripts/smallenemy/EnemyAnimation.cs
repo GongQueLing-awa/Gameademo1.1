@@ -56,6 +56,20 @@ public class EnemyAnimation : MonoBehaviour
         isNear = false;
       
     }
-   
+
+    // 读档恢复：只恢复死亡状态，唤醒状态不再存档
+    public void RestoreState(bool dead)
+    {
+        isAwake = false;
+        isDead = dead;
+        isNear = false;
+
+        if (anim == null) return;
+
+        anim.SetBool("isAwake", false);
+        anim.SetBool("isDead", dead);
+        anim.SetBool("isNear", false);
+    }
+    
     
 }

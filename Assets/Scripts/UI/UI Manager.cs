@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 
-public class UIManager : MonoBehaviour
+public class UIManager : MonoBehaviour, ISaveable
 {
     public PlayerStatBar playerStatBar;
     public PlayerStatBar bossStatBar;
@@ -24,6 +24,9 @@ public class UIManager : MonoBehaviour
 
     private void OnEnable()
     {
+        ISaveable saveable = this;
+        saveable.RegisterSaveData();
+
         healthEvent.OnEventRaised+=OnHealthEvent;
 
         // Boss 用独立的 SO，避免和玩家血条互相串数据
@@ -37,6 +40,9 @@ public class UIManager : MonoBehaviour
 
     private void OnDisable()
     {
+        ISaveable saveable = this;
+        saveable.UnRegisterSaveData();
+
         healthEvent.OnEventRaised -= OnHealthEvent;
 
         if (bossHealthEvent != null)
@@ -78,5 +84,33 @@ public class UIManager : MonoBehaviour
         bool inFight = character.currentHealth < character.maxHealth;
         bossStatBar.gameObject.SetActive(inFight);
         if (inFight && bookIcon != null) bookIcon.SetActive(false);
+    }
+
+    // 给 BossController 读档时用：强制指定血条显隐
+    public void SetBossBarVisible(bool visible)
+    {
+        if (bossStatBar == null) return;
+
+        bossStatBar.gameObject.SetActive(visible);
+        if (bookIcon != null) bookIcon.SetActive(!visible && BookIconTouch.bookPicked);
+    }
+
+    public DataDefination GetDataID()
+    {
+        return GetComponent<DataDefination>();
+    }
+
+    public void GetSaveData(Data data)
+    {
+        // Boss 血条有没有显示，直接看它现在是不是激活的
+        data.boolSaveData["bossBar"] = bossStatBar != null && bossStatBar.gameObject.activeSelf;
+    }
+
+    public void LoadData(Data data)
+    {
+        if (bossStatBar != null)
+        {
+            bossStatBar.gameObject.SetActive(data.GetBool("bossBar"));
+        }
     }
 }

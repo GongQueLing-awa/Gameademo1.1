@@ -77,6 +77,12 @@ namespace MyGame.UI
             bossKilled = true;
         }
 
+        // 读档时按存档里的“这局打没打死 Boss”重新设置
+        public void SetBossKilled(bool value)
+        {
+            bossKilled = value;
+        }
+
         // TeleportScript 交互时调用。
         // 返回 true = 这次传送被结局拦下了，调用方要直接 return。
         public bool BlockTeleportIfBadEnding()
@@ -311,6 +317,21 @@ namespace MyGame.UI
         public void HideTalkCover()
         {
             if (talkCover != null) talkCover.gameObject.SetActive(false);
+        }
+
+        // 回退存档点时用：把结局相关的状态全部复位成“没进过结局”
+        public void ResetForCheckpoint()
+        {
+            isEnding = false;
+            IsGoodEnd = false;
+            bossKilled = false;
+            pendingChoice = null;
+
+            // 时间流速、遮罩、是/否按钮、玩家输入都恢复
+            Time.timeScale = 1f;
+            HideYesNo();
+            HideTalkCover();
+            SetPlayerInput(true);
         }
 
         // 开 / 关玩家输入。鼠标不受影响，只关角色操作。

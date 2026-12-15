@@ -18,7 +18,7 @@ public class TabletAnswer
     public string[] edges;
 }
 
-public class TabletLineManager : MonoBehaviour
+public class TabletLineManager : MonoBehaviour, ISaveable
 {
     // 全场景只有一份，石碑通过它找到管理器
     public static TabletLineManager instance;
@@ -231,6 +231,18 @@ public class TabletLineManager : MonoBehaviour
         {
             ApplyRachelSceneChange(false);
         }
+    }
+
+    private void OnEnable()
+    {
+        ISaveable saveable = this;
+        saveable.RegisterSaveData();
+    }
+
+    private void OnDisable()
+    {
+        ISaveable saveable = this;
+        saveable.UnRegisterSaveData();
     }
 
     private void OnDestroy()
@@ -819,6 +831,44 @@ public class TabletLineManager : MonoBehaviour
         }
 
         return null;
+    }
+
+    public DataDefination GetDataID()
+    {
+        return GetComponent<DataDefination>();
+    }
+
+    public void GetSaveData(Data data)
+    {
+        // 已解锁的技能是一整份列表，直接拷进存档
+        data.skillList.Clear();
+        data.skillList.AddRange(unlockedSkills);
+
+        // 防御 / 加血是 PlayerController 上的实例开关，单独存
+        data.boolSaveData["defendUnlocked"] = playerCtrl != null && playerCtrl.defendUnlocked;
+        data.boolSaveData["addBloodUnlocked"] = playerCtrl != null && playerCtrl.addBloodUnlocked;
+    }
+
+    public void LoadData(Data data)
+    {
+        unlockedSkills.Clear();
+        unlockedSkills.AddRange(data.skillList);
+
+        // 把列表里的技能重新写回各个开关
+        PlayerController.flyUnlocked = unlockedSkills.Contains("飞行");
+        AttactController.attackUnlocked = unlockedSkills.Contains("攻击");
+
+        if (playerCtrl != null)
+        {
+            playerCtrl.defendUnlocked = data.GetBool("defendUnlocked");
+            playerCtrl.addBloodUnlocked = data.GetBool("addBloodUnlocked");
+        }
+
+        // 瑞秋是场景开关，解锁过就立刻应用到当前场景
+        if (IsSkillUnlocked("瑞秋"))
+        {
+            ApplyRachelSceneChange(false);
+        }
     }
 
     private void HideAllTips()
