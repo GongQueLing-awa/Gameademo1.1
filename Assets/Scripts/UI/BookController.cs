@@ -246,6 +246,24 @@ namespace MyGame.UI
             if (closeHintText != null) closeHintText.gameObject.SetActive(false);
         }
 
+        // 切场景 / 回菜单 / 重启时用：不管动画直接收书。
+        // 这些按钮都在大书里点，此时游戏是暂停的，等动画播完会卡住
+        public void ForceCloseForSceneChange()
+        {
+            if (bookAnimator != null)
+            {
+                bookAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+                bookAnimator.SetBool(isBookHash, false);
+            }
+
+            if (largeBook != null) largeBook.SetActive(false);
+            if (backgroundOverlay != null) backgroundOverlay.gameObject.SetActive(false);
+            if (closeHintText != null) closeHintText.gameObject.SetActive(false);
+
+            // 把页签和背景按钮的点击恢复成平时的样子，下次开书才正常
+            RebindTagButtons();
+        }
+
         #region Private Methods
 
         /// <summary>

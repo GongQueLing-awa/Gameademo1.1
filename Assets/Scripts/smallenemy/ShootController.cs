@@ -50,18 +50,18 @@ public class ShootController : MonoBehaviour
     private void OnEnable()
     {
         SceneLoader loader = FindObjectOfType<SceneLoader>();
-        if (loader != null && loader.loadEventSO != null)
+        if (loader != null && loader.unloadedSceneEvent != null)
         {
-            loader.loadEventSO.OnSceneLoaded += SceneLoadedCallback;
+            loader.unloadedSceneEvent.OnSceneLoaded += SceneLoadedCallback;
         }
     }
 
     private void OnDisable()
     {
         SceneLoader loader = FindObjectOfType<SceneLoader>();
-        if (loader != null && loader.loadEventSO != null)
+        if (loader != null && loader.unloadedSceneEvent != null)
         {
-            loader.loadEventSO.OnSceneLoaded -= SceneLoadedCallback;
+            loader.unloadedSceneEvent.OnSceneLoaded -= SceneLoadedCallback;
         }
     }
 

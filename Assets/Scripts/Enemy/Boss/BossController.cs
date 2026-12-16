@@ -107,8 +107,8 @@ public class BossController : MonoBehaviour, ISaveable
         saveable.RegisterSaveData();
 
         SceneLoader loader = FindObjectOfType<SceneLoader>();
-        if (loader != null && loader.loadEventSO != null)
-            loader.loadEventSO.OnSceneLoaded += OnSceneLoaded;
+        if (loader != null && loader.unloadedSceneEvent != null)
+            loader.unloadedSceneEvent.OnSceneLoaded += OnSceneLoaded;
     }
 
     void OnDisable()
@@ -117,8 +117,8 @@ public class BossController : MonoBehaviour, ISaveable
         saveable.UnRegisterSaveData();
 
         SceneLoader loader = FindObjectOfType<SceneLoader>();
-        if (loader != null && loader.loadEventSO != null)
-            loader.loadEventSO.OnSceneLoaded -= OnSceneLoaded;
+        if (loader != null && loader.unloadedSceneEvent != null)
+            loader.unloadedSceneEvent.OnSceneLoaded -= OnSceneLoaded;
     }
 
     // 场景加载完（玩家已 SetActive）再找玩家

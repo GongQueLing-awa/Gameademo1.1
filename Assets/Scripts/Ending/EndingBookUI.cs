@@ -40,6 +40,10 @@ public class EndingBookUI : MonoBehaviour
     private bool isShowing;
     private bool isBadEnding;
 
+    // 坏结局最后一页：点书外面的黑底就关书。
+    // 黑底就是 talkCover2，本来没有 Button，进坏结局时给它临时挂一个
+    private Button coverCloseButton;
+
     private void Awake()
     {
         instance = this;
@@ -110,7 +114,15 @@ public class EndingBookUI : MonoBehaviour
         HideEndButtons();
 
         BindBookButtons();
-        BindEndButtons();
+
+        // 只有翻到最后一页，点黑底才关书
+        if (pageController != null)
+        {
+            pageController.pageChanged -= HandleEndingPageChanged;
+            pageController.pageChanged += HandleEndingPageChanged;
+        }
+
+        SetCoverClickable(false);
 
         Debug.Log("[EndingBookUI] 进入坏结局结算书", this);
     }
@@ -153,30 +165,42 @@ public class EndingBookUI : MonoBehaviour
         }
     }
 
-    private void BindEndButtons()
+    // 坏结局翻页：只有翻到最后一页，黑底才变成"点一下关书"的按钮
+    private void HandleEndingPageChanged(int pageIndex)
     {
-        if (menuButton != null)
+        if (!isShowing || !isBadEnding || pageController == null) return;
+
+        SetCoverClickable(pageIndex >= pageController.LastPageIndex);
+    }
+
+    // 开关"点黑底关书"这个功能。黑底上原来没有 Button，第一次用时自动挂一个
+    private void SetCoverClickable(bool isOn)
+    {
+        if (talkCover2 == null) return;
+
+        if (coverCloseButton == null)
         {
-            menuButton.onClick.RemoveAllListeners();
-            menuButton.onClick.AddListener(HandleMenu);
+            coverCloseButton = talkCover2.GetComponent<Button>();
+            if (coverCloseButton == null)
+            {
+                coverCloseButton = talkCover2.AddComponent<Button>();
+            }
+
+            // 只当点击区域用，不要颜色变化
+            coverCloseButton.transition = Selectable.Transition.None;
+            coverCloseButton.onClick.RemoveAllListeners();
+            coverCloseButton.onClick.AddListener(ShowBadEndingTitle);
         }
 
-        if (restartButton != null)
-        {
-            restartButton.onClick.RemoveAllListeners();
-            restartButton.onClick.AddListener(HandleRestart);
-        }
-
-        if (removeButton != null)
-        {
-            removeButton.onClick.RemoveAllListeners();
-            removeButton.onClick.AddListener(HandleRemove);
-        }
+        coverCloseButton.enabled = isOn;
     }
 
     // 坏结局：关闭大书并显示 Bad Ending 标题（需要时由外部按钮调用）
     public void ShowBadEndingTitle()
     {
+        // 点过一次就把黑底上的点击关掉，避免连点开出一堆标题协程
+        SetCoverClickable(false);
+
         if (bookController != null) bookController.CloseForEnding();
 
         StartCoroutine(ShowTitleCo());
@@ -195,7 +219,6 @@ public class EndingBookUI : MonoBehaviour
 
         if (titleText != null) titleText.gameObject.SetActive(false);
         HideEndButtons();
-        BindEndButtons();
 
         StartCoroutine(ShowTitleCo());
     }
@@ -268,34 +291,80 @@ public class EndingBookUI : MonoBehaviour
         if (removeButton != null) removeButton.gameObject.SetActive(false);
     }
 
-    private void HandleMenu()
+    // 三个结局按钮现在直接在 Inspector 里拖 SO，这里改成监听同一批事件来收尾：
+    // 不管玩家从哪个按钮离开结局，结局界面和流程状态都会被还原，不会漏
+    private void OnEnable()
     {
-        Time.timeScale = 1f;
+        if (sceneLoader == null) return;
 
-        ResetForMenu();
-
-        if (sceneLoader != null && sceneLoader.loadEventSO != null && sceneLoader.MenuScene != null)
+        if (sceneLoader.backToMenuEvent != null)
         {
-            sceneLoader.loadEventSO.RaiseEvent(sceneLoader.MenuScene, Vector3.zero, true);
+            sceneLoader.backToMenuEvent.OnEventRaised += HandleLeaveForMenuOrRestart;
+        }
+
+        if (sceneLoader.newGameEventSO != null)
+        {
+            sceneLoader.newGameEventSO.OnEventRaised += HandleLeaveForMenuOrRestart;
+        }
+
+        if (sceneLoader.loadDataEvent != null)
+        {
+            sceneLoader.loadDataEvent.OnEventRaised += HandleLeaveForCheckpoint;
         }
     }
 
-    private void HandleRestart()
+    private void OnDisable()
     {
-        Time.timeScale = 1f;
+        if (sceneLoader == null) return;
 
-        ResetForMenu();
+        if (sceneLoader.backToMenuEvent != null)
+        {
+            sceneLoader.backToMenuEvent.OnEventRaised -= HandleLeaveForMenuOrRestart;
+        }
 
-        if (sceneLoader != null) sceneLoader.NewJourney();
+        if (sceneLoader.newGameEventSO != null)
+        {
+            sceneLoader.newGameEventSO.OnEventRaised -= HandleLeaveForMenuOrRestart;
+        }
+
+        if (sceneLoader.loadDataEvent != null)
+        {
+            sceneLoader.loadDataEvent.OnEventRaised -= HandleLeaveForCheckpoint;
+        }
     }
 
-    // 回菜单 / 重启前，把结局界面用到的状态全部还原
-    private void ResetForMenu()
+    // 回菜单 / 重启：只把结局界面收干净，切场景由 SO 那边负责
+    private void HandleLeaveForMenuOrRestart()
+    {
+        if (!isShowing) return;
+
+        CloseEndingUI();
+    }
+
+    // 回退存档点：除了收界面，还要复位结局流程状态、关掉结局音乐
+    private void HandleLeaveForCheckpoint()
+    {
+        if (!isShowing) return;
+
+        CloseEndingUI();
+
+        if (EndingManager.instance != null)
+        {
+            EndingManager.instance.ResetForCheckpoint();
+        }
+
+        if (AudioManager.instance != null)
+        {
+            AudioManager.instance.StopBGM();
+            AudioManager.instance.StopFX();
+        }
+    }
+
+    // 离开结局时，把结局界面用到的状态全部还原
+    private void CloseEndingUI()
     {
         isShowing = false;
         isBadEnding = false;
-
-        TutorialDialogue.IsSuppressed = false;
 
         if (titleText != null) titleText.gameObject.SetActive(false);
         HideEndButtons();
@@ -306,39 +375,23 @@ public class EndingBookUI : MonoBehaviour
             bookController.RebindTagButtons();
         }
 
-        if (pageController != null) pageController.EndEndingMode();
+        // 关掉"点黑底关书"，并取消翻页监听，免得上一次结局的开关留到下一局
+        if (pageController != null)
+        {
+            pageController.pageChanged -= HandleEndingPageChanged;
+            pageController.EndEndingMode();
+        }
+
+        SetCoverClickable(false);
 
         if (EndingManager.instance != null) EndingManager.instance.HideTalkCover();
 
         if (talkCover2 != null) talkCover2.SetActive(false);
+
+        // 放到最后再放开教程：EndEndingMode 会切回第 1 页，避免这时候又把书页对白播出来
+        TutorialDialogue.IsSuppressed = false;
     }
 
-    private void HandleRemove()
-    {
-        Time.timeScale = 1f;
-
-        // 先把结局界面、标题、按钮、书页恢复成没进结局的样子
-        ResetForMenu();
-
-        // 结局流程状态（Boss 击杀标记、好结局标记、是/否按钮、黑屏、玩家输入）全部复位
-        if (EndingManager.instance != null)
-        {
-            EndingManager.instance.ResetForCheckpoint();
-        }
-
-        // 关掉结局用的 BGM 和音效
-        if (AudioManager.instance != null)
-        {
-            AudioManager.instance.StopBGM();
-            AudioManager.instance.StopFX();
-        }
-
-        // 读取上一个存档点：切回存档场景、站在存档点、恢复所有数据
-        if (DataManager.instance != null)
-        {
-            DataManager.instance.Load();
-        }
-    }
 
     private void PlayFail()
     {

@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Scripting.APIUpdating;
 using MyGame.UI;
+using System;
 
 
 public class PlayerController : MonoBehaviour
@@ -49,6 +50,10 @@ public class PlayerController : MonoBehaviour
     // 石碑解锁飞行后这里变 true，和攻击的 attackUnlocked 是同一个思路
     public static bool flyUnlocked = false;
 
+    // 开局记下 Inspector 上勾的防御/加血初始值，开新游戏时照它还原
+    private bool defendUnlockedStart;
+    private bool addBloodUnlockedStart;
+
     [Header("防御技能")]
     [Tooltip("勾上就当作石碑已经解锁了防御，方便现在直接测试；不想解锁就取消勾选")]
     public bool defendUnlocked = false;
@@ -77,6 +82,9 @@ public class PlayerController : MonoBehaviour
 
     [Tooltip("子物体 AddBloodAnimation 上的 Animator，拖进来")]
     public Animator addBloodAnimator;
+    [Header("游戏结束监听")]
+    public VoidEventSO loadDataEvent;
+    public VoidEventSO backToMenuEvent;
 
     // 当前这一帧到底在不在飞
     private bool isFlying;
@@ -143,6 +151,31 @@ public class PlayerController : MonoBehaviour
         }
 
         isDefend = false;
+
+        // 把 Inspector 里的初始解锁状态记下来，后面开新游戏要用
+        defendUnlockedStart = defendUnlocked;
+        addBloodUnlockedStart = addBloodUnlocked;
+    }
+
+    // 开新游戏时由 SceneLoader 调用：技能回到初始状态，能量回满
+    public void ResetSkillsForNewGame()
+    {
+        flyUnlocked = false;
+        defendUnlocked = defendUnlockedStart;
+        addBloodUnlocked = addBloodUnlockedStart;
+
+        // 能量回满，并刷新能量条
+        energy = maxEnergy;
+        if (powerEvent != null)
+        {
+            powerEvent.RaiseEvent(energy / maxEnergy);
+        }
+
+        // 血量也回满：玩家在菜单里是隐藏的，收不到 NewGame 事件，这里补一次
+        if (character != null)
+        {
+            character.ResetHealthForNewGame();
+        }
     }
 
     private void OnEnable()
@@ -157,14 +190,20 @@ public class PlayerController : MonoBehaviour
             needResetDefend = true;
             wasDefending = false;
         }
+        loadDataEvent.OnEventRaised += OnLoadDataEvent;
+        backToMenuEvent.OnEventRaised += OnLoadDataEvent;
     }
 
+   
     private void OnDisable()
     {
         wasDefending = isDefend;
         inputControl.Disable();
+        loadDataEvent.OnEventRaised -= OnLoadDataEvent;
+        backToMenuEvent.OnEventRaised -= OnLoadDataEvent;
     }
 
+    
     private void OnDestroy()
     {
         // 退订并释放自己创建输入实例，避免残留订阅和原生资源
@@ -179,6 +218,20 @@ public class PlayerController : MonoBehaviour
         inputControl.Dispose();
     }
 
+    private void OnLoadDataEvent()
+    {
+        isDead = false;
+
+        // 死亡不只是一个 isDead：PlayerDead() 当时把移动输入也关掉了，
+        // 光把 isDead 改回来，人是站起来了但按方向键没反应，看着就像"没活"
+        inputControl.Gameplay.Enable();
+
+        // 如果是在受伤动画里被打死的，isHurt 可能还挂着，顺便清掉
+        isHurt = false;
+
+        // 死亡瞬间残留的速度也清掉，避免一复活就往外滑
+        rb.velocity = Vector2.zero;
+    }
 
     //以下是角色移动与翻转
     private void Update()

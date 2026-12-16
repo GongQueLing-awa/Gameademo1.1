@@ -31,6 +31,15 @@ public class Character : MonoBehaviour,ISaveable
         currentHealth = maxHealth;
         OnHealthChange?.Invoke(this);
     }
+
+    // 开新游戏：血量回满。
+    // 玩家在菜单里是隐藏状态，收不到 NewGame 事件，所以留一个公开入口给 SceneLoader 调用
+    public void ResetHealthForNewGame()
+    {
+        currentHealth = maxHealth;
+        wudiIf = false;
+        OnHealthChange?.Invoke(this);
+    }
     private void OnEnable()
     {
         newGameEventSO.OnEventRaised += NewGame;

@@ -49,6 +49,20 @@ namespace MyGame.UI
         // 当前页码（0 基），只读给外面看
         public int CurrentPage => currentPage;
 
+        // 最后一页的页码（结局模式是第 9 页 = 8），给结局界面判断"是不是翻到底了"
+        public int LastPageIndex => MaxPageIndex;
+
+        // 开新游戏：页码回到第 1 页，并退出结局模式。
+        // 这里只改页码不立刻刷画面，等下次打开书，OnEnable 里的 ShowPage 会自己刷
+        public static void ResetPageForNewGame()
+        {
+            DramaPageController controller = FindAnyObjectByType<DramaPageController>(FindObjectsInactive.Include);
+            if (controller == null) return;
+
+            controller.IsEndingMode = false;
+            controller.currentPage = 0;
+        }
+
         private void Awake()
         {
             FindPagesAndTexts();

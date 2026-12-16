@@ -4,14 +4,25 @@ using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using System.Collections;
 using MyGame.UI;
+using System;
+using UnityEngine.EventSystems;
+using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.ResourceProviders;
 
 public class SceneLoader : MonoBehaviour,ISaveable
 {
     [Header("事件监听")]
-    public SceneLoadEventSO loadEventSO;
+    public SceneLoadEventSO unloadedSceneEvent;
+    public VoidEventSO loadDataEvent;
+    public VoidEventSO gameOverEvent;
     public VoidEventSO newGameEventSO;
     public GameSceneSO firstLoadScene;
     public GameSceneSO MenuScene;
+    public VoidEventSO backToMenuEvent;
+
+    [Header("组件")]
+    public GameObject gameOverPanel;
+    public GameObject backToCheckButton;
     [Header("事件广播")]
     public FadeEventSO fadeEventSO;
 
@@ -33,18 +44,23 @@ public class SceneLoader : MonoBehaviour,ISaveable
     public static bool isTeleporting;
     public bool isLoading;
     
-    private GameSceneSO currentLoadedScene;
-    private GameSceneSO sceneToLoad;
+    // 当前已经加载出来的场景：只记 GUID（场景资源身份编号）和类型，不存 GameSceneSO 对象
+    private string currentSceneGuid = "";
+    private SceneType currentSceneType;
+
+    // 正在加载的目标场景
+    private string sceneGuidToLoad = "";
+    private SceneType sceneTypeToLoad;
+
+    // Addressables 给的“加载凭证”。场景是凭它加载出来的，卸载时必须拿同一个凭证回去，
+    // 不能让 AssetReference 自己记，否则读档后凭证会丢
+    private AsyncOperationHandle<SceneInstance> currentSceneHandle;
+
     private Vector3 positionToGo;
     private bool fadeScreen;
     public float fadeDuration ;
     private void Awake()
     {
-        
-       // Addressables.LoadSceneAsync(firstLoadScene.sceneReference, LoadSceneMode.Additive);
-        // currentLoadedScene = firstLoadScene;
-        // StartCoroutine(LoadFirstSceneCoroutine());
-
         // 开局先把能量条藏起来，等确认在游戏场景且解锁飞行后再露出来
         if (powerBar != null)
         {
@@ -55,7 +71,7 @@ public class SceneLoader : MonoBehaviour,ISaveable
 
     private void Start()
     {
-        loadEventSO.RaiseEvent(MenuScene, firstPosition, false);
+        unloadedSceneEvent.RaiseEvent(MenuScene, firstPosition, false);
         //NewGame();
     }
 
@@ -70,10 +86,10 @@ public class SceneLoader : MonoBehaviour,ISaveable
             powerBar.SetActive(shouldShow);
         }
     }
-    // 直接加载新场景：加载 sceneToLoad 指向的场景，叠加到当前场景上
-    private IEnumerator loadNewScene()
+    // 按 GUID 加载新场景：叠加到当前场景上，并把“加载凭证”交回来
+    private AsyncOperationHandle<SceneInstance> LoadNewScene()
     {
-        yield return sceneToLoad.sceneReference.LoadSceneAsync(LoadSceneMode.Additive, true);
+        return Addressables.LoadSceneAsync(sceneGuidToLoad, LoadSceneMode.Additive, true);
     }
 
     // 让相机重新读取当前场景里的 Bounds
@@ -88,36 +104,81 @@ public class SceneLoader : MonoBehaviour,ISaveable
 
     private void OnEnable()
     {
-        loadEventSO.loadRequestEvent += OnLoadRequestEvent;
+        unloadedSceneEvent.loadRequestEvent += OnLoadRequestEvent;
         newGameEventSO.OnEventRaised += NewJourney;
         ISaveable saveable = this;
         saveable.RegisterSaveData();
+        gameOverEvent.OnEventRaised += OnGameOverEvent;
+        backToMenuEvent.OnEventRaised += OnBackToMenuEvent;
     }
 
     private void OnDisable()
     {
-        loadEventSO.loadRequestEvent -= OnLoadRequestEvent;
+        unloadedSceneEvent.loadRequestEvent -= OnLoadRequestEvent;
         newGameEventSO.OnEventRaised -=NewJourney;
         isTeleporting = false;
         ISaveable saveable = this;
         saveable.UnRegisterSaveData();
+        gameOverEvent.OnEventRaised -= OnGameOverEvent;
+        backToMenuEvent.OnEventRaised -= OnBackToMenuEvent;
     }
-    private void NewGame(){
-        sceneToLoad = firstLoadScene;
 
+    private void OnBackToMenuEvent()
+    {
+       OnLoadRequestEvent(MenuScene, firstPosition, true);
+    }
+
+    private void OnGameOverEvent()
+    {
+        gameOverPanel.SetActive(true);
+        EventSystem.current.SetSelectedGameObject(backToCheckButton);
+    }
+
+    private void NewGame(){
         // 第一个场景如果就是菜单，那进来时不该有黑屏渐显渐隐，直接亮出来
         bool needFade = firstLoadScene.sceneType != SceneType.Menu;
-        OnLoadRequestEvent(sceneToLoad, firstPosition, needFade);
+        OnLoadRequestEvent(firstLoadScene, firstPosition, needFade);
     }
+
+    // 别的脚本（传送门、菜单）都是给 GameSceneSO，这里把它拆成 GUID + 类型再走统一的加载流程
     private void OnLoadRequestEvent(GameSceneSO locationToLoad, Vector3 posToGo, bool fadeScreen)
+    {
+        if (locationToLoad == null || locationToLoad.sceneReference == null)
+        {
+            Debug.LogError("要加载的场景没配 sceneReference，检查传送门或 SceneLoader 上的引用", this);
+            return;
+        }
+
+        StartLoadRequest(locationToLoad.sceneReference.AssetGUID, locationToLoad.sceneType, posToGo, fadeScreen);
+    }
+
+    // 统一入口：手上已经有 GUID 和类型时直接用这个（读档就是这种情况）
+    private void StartLoadRequest(string guid, SceneType type, Vector3 posToGo, bool fadeScreen)
     {
         if(isLoading){
             return;
         }
+
+        if (string.IsNullOrEmpty(guid))
+        {
+            Debug.LogError("要加载的场景 GUID 是空的，检查场景资源引用", this);
+            return;
+        }
+
         isLoading = true;
-        sceneToLoad = locationToLoad;
+        sceneGuidToLoad = guid;
+        sceneTypeToLoad = type;
         positionToGo = posToGo;
         this.fadeScreen = fadeScreen;
+
+        // 这几个按钮可能是在"开着大书、游戏暂停"时点的（大书设置页里的重启/回档/回菜单）。
+        // 不先把时间流速恢复，下面的黑屏过渡会停在原地；大书也得直接收掉，不然它会盖在新场景上
+        Time.timeScale = 1f;
+        BookController book = FindAnyObjectByType<BookController>(FindObjectsInactive.Include);
+        if (book != null)
+        {
+            book.ForceCloseForSceneChange();
+        }
 
         isTeleporting = true;
         StartCoroutine(UnloadSceneCoroutine());
@@ -136,20 +197,33 @@ public class SceneLoader : MonoBehaviour,ISaveable
         if(fadeScreen){
             fadeEventSO.FadeIn(fadeDuration);
             // 等画面完全变黑，再切场景，不然黑屏还没出来场景就换完了
-            yield return new WaitForSeconds(fadeDuration);
+            // 用真实时间：如果是从暂停状态点进来的，这个等待也不会卡住
+            yield return new WaitForSecondsRealtime(fadeDuration);
         }
 
         // 先把玩家挪到目标门口再加载新场景
        
         player.position = positionToGo;
 
-        yield return loadNewScene();
+        // 存档点大多就在“当前这个场景”里。同一个场景不能再加载一遍，
+        // 而且下面那句卸载会把当前关卡直接卸掉。所以同场景只挪玩家，不加载也不卸载
+        bool sameScene = currentSceneGuid != "" && currentSceneGuid == sceneGuidToLoad;
 
-     
-        // 玩家已经站到新场景里了，这时再卸载旧场景
-        if (currentLoadedScene != null && currentLoadedScene != sceneToLoad)
+        if (!sameScene)
         {
-            yield return currentLoadedScene.sceneReference.UnLoadScene();
+            // 先加载新场景，拿到它自己的加载凭证
+            AsyncOperationHandle<SceneInstance> newSceneHandle = LoadNewScene();
+            yield return newSceneHandle;
+
+            // 玩家已经站到新场景里了，这时再用“旧场景自己的凭证”把旧场景卸掉
+            if (currentSceneHandle.IsValid())
+            {
+                yield return Addressables.UnloadSceneAsync(currentSceneHandle);
+                currentSceneHandle = default;
+            }
+
+            // 旧场景卸完，新场景的凭证就变成“当前场景凭证”，下次卸载用它
+            currentSceneHandle = newSceneHandle;
         }
         
         // 旧场景没了，剩下的是新场景的 Bounds，这时更新相机边界才是对的
@@ -164,15 +238,16 @@ public class SceneLoader : MonoBehaviour,ISaveable
             fadeEventSO.FadeOut(fadeDuration);
         }
 
-        // 记住当前场景，下一次传送才卸载得对头，懂不咯
-        currentLoadedScene = sceneToLoad;
+        // 记住当前场景的 GUID 和类型，下一次传送、存档都靠它
+        currentSceneGuid = sceneGuidToLoad;
+        currentSceneType = sceneTypeToLoad;
 
         // 场景换完了：如果新场景是菜单就继续藏着，是游戏场景才重新露出来
-        HideOrShowGameplay(sceneToLoad.sceneType != SceneType.Menu);
+        HideOrShowGameplay(sceneTypeToLoad != SceneType.Menu);
         isLoading = false;
 
         // 玩家已经SetActive(true)了！告诉所有订阅者（敌人等），让它们赶紧重新找玩家
-        loadEventSO.RaiseSceneLoaded();
+        unloadedSceneEvent.RaiseSceneLoaded();
 
         // 传送彻底结束，敌人们可以正常检测距离了
         isTeleporting = false;
@@ -184,7 +259,7 @@ public class SceneLoader : MonoBehaviour,ISaveable
         }
 
         // 是游戏场景：通知教程"场景准备好了"（这时原来的黑屏还在淡出，教程可以先把遮挡打开）
-        if (sceneToLoad.sceneType != SceneType.Menu)
+        if (sceneTypeToLoad != SceneType.Menu)
         {
             OnGameplaySceneReady?.Invoke();
         }
@@ -196,7 +271,7 @@ public class SceneLoader : MonoBehaviour,ISaveable
         }
 
         // 画面完全可见了，通知教程可以开始播第一组对白
-        if (sceneToLoad.sceneType != SceneType.Menu)
+        if (sceneTypeToLoad != SceneType.Menu)
         {
             OnSceneVisible?.Invoke();
         }
@@ -242,6 +317,34 @@ public class SceneLoader : MonoBehaviour,ISaveable
 
         EnemyController.ClearDeadStates();
 
+        // 技能解锁回到初始：飞行、攻击、防御、加血、能量
+        if (player != null)
+        {
+            PlayerController playerControl = player.GetComponent<PlayerController>();
+            if (playerControl != null)
+            {
+                playerControl.ResetSkillsForNewGame();
+            }
+        }
+
+        if (TabletLineManager.instance != null)
+        {
+            TabletLineManager.instance.ResetSkillsForNewGame();
+        }
+        else
+        {
+            TabletLineManager.unlockedSkills.Clear();
+            AttactController.attackUnlocked = false;
+        }
+
+        // 书里的词条、判定过的空、填错的字、翻到第几页，全部回到第一次打开的样子
+        DramaInputManager.ResetBookForNewJourney();
+        DramaPageController.ResetPageForNewGame();
+
+        // 壁画的填空标记也要清掉，不然新一局一进洞穴就当成解过了
+        PaintingInput.isShiSolved = false;
+        PaintingInput.isChuangzaoSolved = false;
+
         NewGame();
     }
 
@@ -252,7 +355,8 @@ public class SceneLoader : MonoBehaviour,ISaveable
 
     public void GetSaveData(Data data)
     {
-        data.SaveGameScene(currentLoadedScene);
+        // 存场景只存 GUID 和类型：GUID 能写进文件，读档时也不会有凭证丢失的问题
+        data.SaveGameScene(currentSceneGuid, currentSceneType);
 
         // 书捡没捡是全局状态，跟着场景一起存
         data.boolSaveData["bookPicked"] = BookIconTouch.bookPicked;
@@ -269,6 +373,13 @@ public class SceneLoader : MonoBehaviour,ISaveable
 
         // Boss 击杀标记是全局状态，当前场景没有 Boss 时也要能存进去
         data.boolSaveData["bossDiedThisRun"] = BossController.hasDiedThisRun;
+
+        // 教程对白进度（开场、翻页、判定那些），继续游戏时不用重播
+        TutorialDialogue tutorial = FindAnyObjectByType<TutorialDialogue>(FindObjectsInactive.Include);
+        if (tutorial != null)
+        {
+            tutorial.SaveProgress(data);
+        }
     }
 
     public void LoadData(Data data)
@@ -303,13 +414,20 @@ public class SceneLoader : MonoBehaviour,ISaveable
             EndingManager.instance.SetBossKilled(data.GetBool("bossDiedThisRun"));
         }
 
-        sceneToLoad=data.GetSavedScene();
         // 回退到玩家按下 E 那一刻站的坐标
         positionToGo=data.characterPosDict[playerID];
+
+        // 恢复教程进度：开头那段如果之前已经看过，就不会再遮黑屏、再播一遍
+        TutorialDialogue tutorial = FindAnyObjectByType<TutorialDialogue>(FindObjectsInactive.Include);
+        if (tutorial != null)
+        {
+            tutorial.LoadProgress(data);
+        }
 
         // 告诉 DataManager：接下来生成的新对象都要套用存档
         DataManager.instance.isLoadingSave = true;
 
-        OnLoadRequestEvent(sceneToLoad,positionToGo,true);
+        // 读档只有 GUID 和类型，直接走统一的加载入口
+        StartLoadRequest(data.GetSavedSceneGuid(), data.GetSavedSceneType(), positionToGo, true);
     }
 }

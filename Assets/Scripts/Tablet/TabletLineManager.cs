@@ -171,6 +171,17 @@ public class TabletLineManager : MonoBehaviour, ISaveable
         }
     }
 
+    // 开新游戏时由 SceneLoader 调用：解锁记录全清，飞行/攻击重新锁上。
+    // 如果你在 Inspector 上勾了调试解锁，就按勾选来（SyncManualUnlocks 会照勾选同步）
+    public void ResetSkillsForNewGame()
+    {
+        unlockedSkills.Clear();
+        PlayerController.flyUnlocked = false;
+        AttactController.attackUnlocked = false;
+
+        SyncManualUnlocks();
+    }
+
     private void Awake()
     {
         // 切场景时偶尔会出现"新 Manager 先 Awake，旧 Manager 还没 OnDestroy"的顺序，

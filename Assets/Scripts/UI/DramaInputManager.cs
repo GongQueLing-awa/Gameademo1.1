@@ -65,6 +65,18 @@ namespace MyGame.UI
         private Dictionary<DramaInputButton, TMP_Text> buttonFailTexts
             = new Dictionary<DramaInputButton, TMP_Text>();
 
+        // 书本里每个词条/按钮"第一次打开时的样子"。
+        // 记下来是为了开新游戏时按它还原，不用把初始值写死在代码里
+        private class StartState
+        {
+            public GameObject obj;      // 这个物体本身
+            public bool active;         // 一开始是显示还是隐藏
+            public DramaWordEntry word; // 如果它是词条，就有这个组件
+            public bool unlocked;       // 一开始解没解锁
+        }
+
+        private readonly List<StartState> startStates = new List<StartState>();
+
         // 结局结算：把输入框、失败文本、悬停提示框全部藏起来
         public void HideForEnding()
         {
@@ -121,6 +133,9 @@ namespace MyGame.UI
 
             // 进场先按"同拼音共享解锁"规则同步一次
             SyncUnlockByPinyin();
+
+            // 把书本现在的样子拍个快照，开新游戏时用它还原
+            RecordStartStates();
         }
 
         private void OnEnable()
@@ -751,6 +766,76 @@ namespace MyGame.UI
             }
 
             return s.Trim(); // 去掉首尾空格
+        }
+
+        // ===== 开新游戏：把书本恢复成第一次打开的样子 =====
+        // 书本常驻在 ForeverScene，切场景、回菜单都不会重建，
+        // 所以解锁状态得手动清，不然新一局一打开书全是解锁好的
+
+        // 给 SceneLoader 用的入口（书本可能关着，所以连未激活的物体一起找）
+        public static void ResetBookForNewJourney()
+        {
+            DramaInputManager manager = FindAnyObjectByType<DramaInputManager>(FindObjectsInactive.Include);
+            if (manager == null) return;
+
+            manager.ResetBookInternal();
+        }
+
+        // 开局拍快照：记下每个词条/按钮一开始的显隐和解锁状态
+        private void RecordStartStates()
+        {
+            startStates.Clear();
+
+            Transform textRoot = transform.Find("TextOfficials");
+            if (textRoot == null) return;
+
+            foreach (Transform group in textRoot)
+            {
+                foreach (Transform child in group)
+                {
+                    StartState state = new StartState();
+                    state.obj = child.gameObject;
+                    state.active = child.gameObject.activeSelf;
+                    state.word = child.GetComponent<DramaWordEntry>();
+                    state.unlocked = state.word != null && state.word.unlocked;
+
+                    startStates.Add(state);
+                }
+            }
+        }
+
+        // 真正干活的部分：词条、按钮、填错的字、待判定列表全部复位
+        private void ResetBookInternal()
+        {
+            pendingButtons.Clear();
+            CloseInput();
+            hoveredButton = null;
+
+            if (tooltipPanel != null)
+            {
+                tooltipPanel.gameObject.SetActive(false);
+            }
+
+            foreach (StartState state in startStates)
+            {
+                if (state.obj == null) continue;
+
+                state.obj.SetActive(state.active);
+
+                if (state.word != null)
+                {
+                    state.word.unlocked = state.unlocked;
+                }
+            }
+
+            // 填错的字清空、藏起来
+            foreach (var pair in buttonFailTexts)
+            {
+                if (pair.Key == null || pair.Value == null) continue;
+
+                pair.Value.text = string.Empty;
+                pair.Value.gameObject.SetActive(false);
+            }
         }
 
         // ===== 存档：词条解锁 / 判定结果 / 填错的字 =====

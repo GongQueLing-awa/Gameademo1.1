@@ -15,6 +15,12 @@ public class PlayerAnimation : MonoBehaviour
         PhysicalCheck = GetComponent<PhysicalCheck>();
         playController= GetComponent<PlayerController>();
     }
+    private void OnEnable()
+    {
+        // 切场景/复活时玩家会被先藏起来再显示，动画机会从头开始。
+        // 先把死亡标记清掉，不然一显示出来又会把死亡动画再播一遍
+        anim.SetBool("isDead", false);
+    }
     void Update()
     {
         SetAnimation();

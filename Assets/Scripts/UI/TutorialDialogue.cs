@@ -40,6 +40,48 @@ namespace MyGame.UI
             }
         }
 
+        // 存档：把本局"播过 / 播完"的教程对白记进存档
+        public void SaveProgress(Data data)
+        {
+            foreach (string key in playedKeys)
+            {
+                data.boolSaveData["tutorialPlayed_" + key] = true;
+            }
+
+            foreach (string key in finishedKeys)
+            {
+                data.boolSaveData["tutorialFinished_" + key] = true;
+            }
+        }
+
+        // 读档：恢复教程进度。开场那段如果之前已经讲过，就不会再盖黑遮罩、不会再播一遍
+        public void LoadProgress(Data data)
+        {
+            playedKeys.Clear();
+            finishedKeys.Clear();
+            currentKey = null;
+
+            foreach (var pair in data.boolSaveData)
+            {
+                if (!pair.Value) continue;
+
+                if (pair.Key.StartsWith("tutorialPlayed_"))
+                {
+                    playedKeys.Add(pair.Key.Substring("tutorialPlayed_".Length));
+                }
+                else if (pair.Key.StartsWith("tutorialFinished_"))
+                {
+                    finishedKeys.Add(pair.Key.Substring("tutorialFinished_".Length));
+                }
+            }
+
+            // 开场已经播过了，黑遮罩就别再盖上
+            if (dialogueMask != null && playedKeys.Contains("Intro"))
+            {
+                dialogueMask.SetActive(false);
+            }
+        }
+
         // 真正"完整播完"的 key。翻页限制看的是这个（开始了但没看完不算）
         private readonly HashSet<string> finishedKeys = new HashSet<string>();
 

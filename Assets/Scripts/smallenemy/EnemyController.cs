@@ -38,9 +38,9 @@ public class EnemyController : MonoBehaviour, ISaveable
         saveable.RegisterSaveData();
 
         SceneLoader loader = FindObjectOfType<SceneLoader>();
-        if (loader != null && loader.loadEventSO != null)
+        if (loader != null && loader.unloadedSceneEvent != null)
         {
-            loader.loadEventSO.OnSceneLoaded += HandleSceneLoaded;
+            loader.unloadedSceneEvent.OnSceneLoaded += HandleSceneLoaded;
         }
     }
 
@@ -50,9 +50,9 @@ public class EnemyController : MonoBehaviour, ISaveable
         saveable.UnRegisterSaveData();
 
         SceneLoader loader = FindObjectOfType<SceneLoader>();
-        if (loader != null && loader.loadEventSO != null)
+        if (loader != null && loader.unloadedSceneEvent != null)
         {
-            loader.loadEventSO.OnSceneLoaded -= HandleSceneLoaded;
+            loader.unloadedSceneEvent.OnSceneLoaded -= HandleSceneLoaded;
         }
     }
 
