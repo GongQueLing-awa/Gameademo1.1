@@ -319,12 +319,13 @@ namespace MyGame.UI
             if (talkCover != null) talkCover.gameObject.SetActive(false);
         }
 
-        // 回退存档点时用：把结局相关的状态全部复位成“没进过结局”
-        public void ResetForCheckpoint()
+        // 回菜单 / 重启时用：把"正在结局"的状态清掉，但故意不碰 bossKilled。
+        // 因为回菜单后点"继续"要靠存档里的 bossKilled 决定传送能不能正常走；
+        // 如果这里清成 false，读档后又被存档覆盖，反而会乱
+        public void ResetForLeaving()
         {
             isEnding = false;
             IsGoodEnd = false;
-            bossKilled = false;
             pendingChoice = null;
 
             // 时间流速、遮罩、是/否按钮、玩家输入都恢复
@@ -332,6 +333,15 @@ namespace MyGame.UI
             HideYesNo();
             HideTalkCover();
             SetPlayerInput(true);
+        }
+
+        // 回退存档点时用：先按"离开结局"复位，再把 Boss 击杀标记清掉
+        // （读档之后 SceneLoader 会用存档里的值重新设置它）
+        public void ResetForCheckpoint()
+        {
+            ResetForLeaving();
+
+            bossKilled = false;
         }
 
         // 开 / 关玩家输入。鼠标不受影响，只关角色操作。

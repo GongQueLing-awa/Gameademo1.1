@@ -34,6 +34,9 @@ public class SceneLoader : MonoBehaviour,ISaveable
     [Header("玩家")]
     public Transform player;
     public Vector3 firstPosition;
+
+    // 每次进入菜单场景时，玩家固定站在这个坐标（菜单里玩家是隐藏的，位置统一避免残留上一局的位置）
+    public Vector3 menuPosition = new Vector3(-7f, -5f, 0f);
     [Header("只有游戏场景才显示的界面")]
     public GameObject healthBar;   // 左上角血条
     public GameObject bookIcon;    // 右上角书本图标
@@ -168,6 +171,13 @@ public class SceneLoader : MonoBehaviour,ISaveable
         isLoading = true;
         sceneGuidToLoad = guid;
         sceneTypeToLoad = type;
+
+        // 只要目标是菜单场景，玩家坐标一律用菜单固定坐标
+        if (type == SceneType.Menu)
+        {
+            posToGo = menuPosition;
+        }
+
         positionToGo = posToGo;
         this.fadeScreen = fadeScreen;
 

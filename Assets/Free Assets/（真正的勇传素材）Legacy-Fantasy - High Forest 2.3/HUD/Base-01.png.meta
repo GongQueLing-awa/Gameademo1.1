@@ -1521,9 +1521,9 @@ TextureImporter:
       rect:
         serializedVersion: 2
         x: 16
-        y: 16
-        width: 64
-        height: 64
+        y: 32
+        width: 48
+        height: 48
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -2146,6 +2146,69 @@ TextureImporter:
       indices: 
       edges: []
       weights: []
+    - serializedVersion: 2
+      name: Base-01_1
+      rect:
+        serializedVersion: 2
+        x: 64
+        y: 32
+        width: 16
+        height: 48
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 99a6b69e0f3d1944aa59514d1f49dd43
+      internalID: -1454140882
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Base-01_49
+      rect:
+        serializedVersion: 2
+        x: 16
+        y: 16
+        width: 48
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c33374ede34b52d47a25ff7096287260
+      internalID: 2090474144
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Base-01_54
+      rect:
+        serializedVersion: 2
+        x: 64
+        y: 16
+        width: 16
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: de0f9401bec81b849aa76ec75fc2bfe6
+      internalID: -77051838
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline: []
     physicsShape: []
     bones: []
@@ -2158,6 +2221,7 @@ TextureImporter:
     secondaryTextures: []
     nameFileIdTable:
       Base-01_0: 867283111
+      Base-01_1: -1454140882
       Base-01_10: 914463593
       Base-01_11: 71157879
       Base-01_12: -1448131010
@@ -2200,11 +2264,13 @@ TextureImporter:
       Base-01_46: 1069816563
       Base-01_47: -1079751886
       Base-01_48: 1197027789
+      Base-01_49: 2090474144
       Base-01_5: 2095178408
       Base-01_50: 2036613778
       Base-01_51: 26515077
       Base-01_52: 1734463928
       Base-01_53: -1165794459
+      Base-01_54: -77051838
       Base-01_55: 1324765819
       Base-01_56: 1093099660
       Base-01_57: -1857003884

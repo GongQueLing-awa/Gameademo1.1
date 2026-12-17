@@ -471,9 +471,9 @@ TextureImporter:
       rect:
         serializedVersion: 2
         x: 99
-        y: 320
+        y: 337
         width: 27
-        height: 32
+        height: 12
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -1113,6 +1113,27 @@ TextureImporter:
       bones: []
       spriteID: f5a7c901a792c964cacec7f769591847
       internalID: 232085235
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TX Props_4
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 320
+        width: 6
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0089722d770c4a0448a6d78ba09a986b
+      internalID: -735086375
       vertices: []
       indices: 
       edges: []

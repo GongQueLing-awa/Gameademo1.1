@@ -14117,6 +14117,7 @@ MonoBehaviour:
   powerBar: {fileID: 256653602}
   isLoading: 0
   fadeDuration: 0.8
+  menuPosition: {x: 3.99, y: -3.04, z: 0}
 --- !u!4 &1288535750
 Transform:
   m_ObjectHideFlags: 0
@@ -19926,6 +19927,7 @@ MonoBehaviour:
   bgmAudioEvent: {fileID: 11400000, guid: bfade5fc4f65e594da1c7877c08a0402, type: 2}
   badBgm: {fileID: 8300000, guid: daf29b8d6aa4c754a9e0d0033f7cb7cb, type: 3}
   fadeDuration: 1
+  checkpointBGM: {fileID: 8300000, guid: 31ee212a4e5ad6741aedbff17486d328, type: 3}
 --- !u!1 &1745343140
 GameObject:
   m_ObjectHideFlags: 0

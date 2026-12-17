@@ -44,6 +44,10 @@ public class EndingBookUI : MonoBehaviour
     // 黑底就是 talkCover2，本来没有 Button，进坏结局时给它临时挂一个
     private Button coverCloseButton;
 
+    [Header("回到存档点后要恢复的探索 BGM（走 BGM SO 路线）")]
+    [Tooltip("拖 Music/Free Fantasy Music Pack/Falling to silence.wav 进来")]
+    [SerializeField] private AudioClip checkpointBGM;
+
     private void Awake()
     {
         instance = this;
@@ -339,9 +343,19 @@ public class EndingBookUI : MonoBehaviour
         if (!isShowing) return;
 
         CloseEndingUI();
+
+        // 关键：把"正在结局"标记清掉，否则回到游戏后 EndingManager
+        // 会一直拦住所有传送，表现就是"场景切不了"
+        if (EndingManager.instance != null)
+        {
+            EndingManager.instance.ResetForLeaving();
+        }
+
+        // 结局开始时就停了 BGM，这里也要把它播回来
+        PlayExploreBGM();
     }
 
-    // 回退存档点：除了收界面，还要复位结局流程状态、关掉结局音乐
+    // 回退存档点：收界面、复位结局状态，并把探索 BGM 播回来
     private void HandleLeaveForCheckpoint()
     {
         if (!isShowing) return;
@@ -355,9 +369,22 @@ public class EndingBookUI : MonoBehaviour
 
         if (AudioManager.instance != null)
         {
-            AudioManager.instance.StopBGM();
+            // 结局的地震/结算音效停掉
             AudioManager.instance.StopFX();
         }
+
+        // 同场景回退时场景不会重载，BGM 还停着，这里手动播回来
+        PlayExploreBGM();
+    }
+
+    // 播放探索 BGM（走 BGM SO 路线，和设置界面的 BGM 音量统一管理）
+    private void PlayExploreBGM()
+    {
+        if (AudioManager.instance == null) return;
+        if (AudioManager.instance.BGMAudioEvent == null) return;
+        if (checkpointBGM == null) return;
+
+        AudioManager.instance.BGMAudioEvent.RaiseEvent(checkpointBGM);
     }
 
     // 离开结局时，把结局界面用到的状态全部还原
