@@ -490,6 +490,9 @@ namespace MyGame.UI
                 UnlockWordInternal("tanxianzhe");
             }
 
+            // 之前"写对了但词条还没解锁"的空：现在解锁了，翻到这一页就立刻判成功
+            RecheckWrittenAnswers(pageIndex);
+
             if (pendingButtons.Count == 0) return;
 
             Transform textRoot = transform.Find("TextOfficials");
@@ -520,6 +523,43 @@ namespace MyGame.UI
                     HandleShuPair(btn); // 第 4 页两个"书"联动
                     Succeed(btn);
                 }
+            }
+        }
+
+        // 复查"已经写出正确答案、但当时词条还没解锁"的空。
+        // 不看内存里的待判定列表，而是直接看按钮下面显示的字：
+        // 字还在、内容等于正确答案、词条又已经解锁了，就立刻判成功。
+        // 这样做的好处是存档/读档、关书再打开都不会把这条记录弄丢
+        private void RecheckWrittenAnswers(int pageIndex)
+        {
+            Transform textRoot = transform.Find("TextOfficials");
+            if (textRoot == null) return;
+
+            Transform group = textRoot.Find("Text " + (pageIndex + 1));
+            if (group == null) return;
+
+            foreach (Transform child in group)
+            {
+                DramaInputButton btn = child.GetComponent<DramaInputButton>();
+                if (btn == null) continue;
+                if (!buttonFailTexts.ContainsKey(btn)) continue;
+
+                TMP_Text written = buttonFailTexts[btn];
+                if (written == null || !written.gameObject.activeSelf) continue;
+
+                string pinyin = GetPinyin(btn.name);
+                string answer = GetAnswer(pinyin);
+                if (answer == "") continue;
+
+                // 写的不是正确答案（真填错了）就别管
+                if (written.text.Trim() != answer) continue;
+
+                // 词条还没解锁就继续等
+                if (!RevealWords(btn)) continue;
+
+                pendingButtons.Remove(btn);
+                HandleShuPair(btn); // 第 4 页两个"书"联动
+                Succeed(btn);
             }
         }
 

@@ -250,7 +250,8 @@ namespace MyGame.UI
         // 这些按钮都在大书里点，此时游戏是暂停的，等动画播完会卡住
         public void ForceCloseForSceneChange()
         {
-            if (bookAnimator != null)
+            // 大书没挂 AnimatorController 时 SetBool 会刷警告，这里先确认确实有控制器再设
+            if (bookAnimator != null && bookAnimator.runtimeAnimatorController != null)
             {
                 bookAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
                 bookAnimator.SetBool(isBookHash, false);

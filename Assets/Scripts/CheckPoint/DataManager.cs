@@ -4,6 +4,10 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// 让 DataManager 的 Awake / OnEnable 排在其他脚本前面。
+// 玩家、SceneLoader 等都在 OnEnable 里调用 DataManager.instance 注册自己，
+// 如果 DataManager 的 Awake 还没跑，instance 就是 null，会直接空引用
+[DefaultExecutionOrder(-1000)]
 public class DataManager : MonoBehaviour
 {
     public static DataManager instance;

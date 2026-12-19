@@ -14117,7 +14117,7 @@ MonoBehaviour:
   powerBar: {fileID: 256653602}
   isLoading: 0
   fadeDuration: 0.8
-  menuPosition: {x: 3.99, y: -3.04, z: 0}
+  menuPosition: {x: -7, y: -5, z: 0}
 --- !u!4 &1288535750
 Transform:
   m_ObjectHideFlags: 0

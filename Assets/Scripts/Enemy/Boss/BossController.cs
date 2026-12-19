@@ -39,6 +39,9 @@ public class BossController : MonoBehaviour, ISaveable
     private bool justLoaded;
     private bool needShowBossBar;   // 读档恢复成开战后，等 Start 再补显示血条
 
+    // 出场位置。回退存档点时如果存档里 Boss 还活着，就按这个位置把它刷回来
+    private Vector3 spawnPos;
+
     // ---- 跳劈临时记录 ----
     private float groundY;    // 起跳点高度
     private float targetY;    // 起跳瞬间玩家的高度
@@ -96,6 +99,7 @@ public class BossController : MonoBehaviour, ISaveable
         if (bossAttack != null) bossAttack.enabled = false;
         if (hp != null) hp.canTakeDamage = false;
         lastHp = hp.currentHealth;   // 记下初始血量，用来比对受击
+        spawnPos = transform.position;   // 记下出场位置，回档复活时用
 
         TryFindPlayer();  // 试找一次玩家；场景切换后靠 OnSceneLoaded 再找
     }
@@ -311,6 +315,61 @@ public class BossController : MonoBehaviour, ISaveable
         }
     }
 
+    // 回退存档点用：存档里 Boss 还活着，但当前场景里它已经死了（同场景回档不会重载场景），
+    // 就把它恢复成场景刚加载时的样子：站在出场位置、没开战、能被打
+    void ReviveBoss()
+    {
+        dead = false;
+        fighting = false;
+        busy = false;
+        busyTimer = 0;
+        jumpPhase = 0;
+        openCd = 0;
+        atkCd = 0;
+        headCd = 0;
+
+        // 回到出场位置，物理重新打开
+        transform.position = spawnPos;
+
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+            rb.simulated = true;
+        }
+
+        // 死亡时把所有碰撞体关掉了，这里全部打开，再恢复成"开战前"的规则：
+        // 身体是 Trigger、不造成接触伤害、也不吃普通伤害
+        Collider2D[] cols = GetComponentsInChildren<Collider2D>();
+        for (int i = 0; i < cols.Length; i++) cols[i].enabled = true;
+
+        if (bodyCol != null) bodyCol.isTrigger = true;
+        if (bossAttack != null) bossAttack.enabled = false;
+
+        if (hp != null)
+        {
+            hp.canTakeDamage = false;
+            hp.wudiIf = false;
+
+            // 存档里血量可能是满的也可能是打到一半的，这里只在"血空了"时兜一下，
+            // 具体数值交给 Character.LoadData 按存档还原
+            if (hp.currentHealth <= 0f) hp.currentHealth = hp.maxHealth;
+
+            lastHp = hp.currentHealth;
+            hp.OnHealthChange?.Invoke(hp);
+        }
+
+        if (anim != null)
+        {
+            anim.SetBool("isDead", false);
+            anim.SetBool("beginFight", false);
+        }
+
+        // 血条跟着收起来，等真正开战再显示
+        needShowBossBar = false;
+        UIManager ui = FindAnyObjectByType<UIManager>(FindObjectsInactive.Include);
+        if (ui != null) ui.SetBossBarVisible(false);
+    }
+
     void Start()
     {
         // 读档恢复成开战后，等所有 LoadData 跑完再统一显示血条
@@ -354,6 +413,12 @@ public class BossController : MonoBehaviour, ISaveable
         else if (fightingSaved)
         {
             RestoreFight();
+        }
+        else if (dead)
+        {
+            // 存档里 Boss 还活着（存档点是在打死它之前存的），但现在这个 Boss 已经死了。
+            // 同场景回退不会重载场景，所以手动把它刷回出场状态
+            ReviveBoss();
         }
     }
 
